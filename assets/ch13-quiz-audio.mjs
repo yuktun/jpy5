@@ -9,6 +9,9 @@ export async function mountQuiz13Audio(root, {
   serviceFactory = createAuthService,
   verify = verifyTeacherAccess,
   source = quiz13AudioSource,
+  titleId = "quiz13-audio-title",
+  titleLabel = "Quiz① 聽寫錄音",
+  audioLabel = "第13課 Quiz① 聽寫錄音",
   controllerOptions = {}
 } = {}) {
   let audio = null, serviceReady = false, unsubscribe;
@@ -26,8 +29,8 @@ export async function mountQuiz13Audio(root, {
   function showPlayer() {
     if (audio) return;
     const title = document.createElement('h3');
-    title.id = 'quiz13-audio-title';
-    title.textContent = 'Quiz① 聽寫錄音';
+    title.id = titleId;
+    title.textContent = titleLabel;
     root.setAttribute('aria-labelledby', title.id);
     const note = document.createElement('p');
     note.className = 'teacher-source-note';
@@ -35,7 +38,7 @@ export async function mountQuiz13Audio(root, {
     const media = document.createElement('audio');
     media.controls = true;
     media.preload = 'none';
-    media.setAttribute('aria-label', '第13課 Quiz① 聽寫錄音');
+    media.setAttribute('aria-label', audioLabel);
     const status = document.createElement('p');
     status.className = 'teacher-source-note';
     status.setAttribute('role', 'status');
@@ -97,16 +100,23 @@ export async function mountQuiz13Audio(root, {
   }};
 }
 
+export const quiz14AudioSource = new URL('./audio/lesson14-quiz2-dictation.mp3', import.meta.url).href;
+
 function start() {
-  const host = document.getElementById('lesson13-quiz1');
-  const anchor = host?.querySelector('.quiz13-nav');
-  if (!anchor || host.querySelector('[data-quiz13-audio]')) return;
-  const root = document.createElement('section');
-  root.className = 'quiz13-audio';
-  root.dataset.quiz13Audio = '';
-  root.hidden = true;
-  anchor.before(root);
-  void mountQuiz13Audio(root);
+  for (const config of [
+    {hostId:'lesson13-quiz1', marker:'data-quiz13-audio', options:{}},
+    {hostId:'lesson14-quiz2', marker:'data-quiz14-audio', options:{source:quiz14AudioSource, titleId:'quiz14-audio-title', titleLabel:'Quiz② 聽寫錄音', audioLabel:'第14課 Quiz② 聽寫錄音'}}
+  ]) {
+    const host = document.getElementById(config.hostId);
+    const anchor = host?.querySelector('.quiz13-nav');
+    if (!anchor || host.querySelector(`[${config.marker}]`)) continue;
+    const root = document.createElement('section');
+    root.className = 'quiz13-audio';
+    root.setAttribute(config.marker, '');
+    root.hidden = true;
+    anchor.before(root);
+    void mountQuiz13Audio(root, config.options);
+  }
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true});

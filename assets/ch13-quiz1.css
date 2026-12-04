@@ -1,4 +1,4 @@
-#lesson13-quiz1 { margin-top: 2rem; scroll-margin-top: 1rem; }
+#lesson13-quiz1, #lesson14-quiz2 { margin-top: 2rem; scroll-margin-top: 1rem; }
 .quiz13-nav,.quiz13-bank { display:flex; flex-wrap:wrap; gap:.6rem; padding:0; list-style:none; }
 .quiz13-nav a,.quiz13-bank li { border:1px solid var(--line,#ccc); border-radius:.6rem; padding:.4rem .65rem; }
 .quiz13-section { scroll-margin-top:1rem; }
@@ -17,7 +17,7 @@
 .quiz13-answer>summary { cursor:pointer; min-height:44px; padding:.7rem; box-sizing:border-box; }
 .quiz13-answer>div { padding:0 .8rem .8rem; }
 .quiz13-save-status { font-size:.9rem; }
-#lesson13-quiz1 :focus-visible { outline:3px solid var(--accent,#176b6b); outline-offset:3px; }
+:is(#lesson13-quiz1, #lesson14-quiz2) :focus-visible { outline:3px solid var(--accent,#176b6b); outline-offset:3px; }
 
 .quiz13-audio[hidden] { display: none !important; }
 .quiz13-audio { margin: 1rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--white); }

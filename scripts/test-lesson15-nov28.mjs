@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {spawn,execFileSync} from 'node:child_process';
+import {once} from 'node:events';
+import vm from 'node:vm';
+import {chromium} from 'playwright';
+const teacherSource=await readFile('assets/ch15-teacher-nov28.js','utf8'),context={window:{}};
+vm.runInNewContext(teacherSource,context);const t=context.window.JPY5_L15_TEACHER;
+const plain=s=>s.replace(/\{([^{}|]+)\|([^{}|]+)\}/g,'$1');
+const json=v=>JSON.parse(JSON.stringify(v));
+for(const file of ['assets/ch15-reading-data.js','assets/ch15-vocabulary-data.js','assets/ch15-data.js','assets/reading-paragraph-audio-data.js','assets/reading-sentence-audio-15-data.js'])assert.equal((await readFile(file,'utf8')).replace(/\r\n/g,'\n'),execFileSync('git',['show','ea7c735:'+file],{encoding:'utf8'}).replace(/\r\n/g,'\n'),file+' core changed');
+assert.deepEqual(json(t.sourceParagraphs),{'1':[1,2],'2':[3],'3':[4],'4':[5],'5':[6]});
+assert.deepEqual(Object.keys(t.reading),['1','2','3','4','5','6']);assert.equal(t.conditions.length,7);
+assert.deepEqual(json(t.conditions.map(c=>c.number)),[1,2,3,4,5,6,7]);
+assert.match(t.conditions[4].result,/ほど/);assert.match(t.conditions[6].result,/のではないか/);
+assert.deepEqual(Object.keys(t.grammar),['toiu','tabini','nikansuru','wakedehanai','nodewanaika','nodearu']);
+assert.match(t.grammar.wakedehanai.text,/語境改述.*不是.*一律/);
+assert.equal(Object.keys(t.vocabulary).length,48);assert(!t.vocabulary[116]);
+assert.match(t.vocabulary[108].text,/落とす/);assert.match(t.vocabulary[121].title,/主役/);
+assert.equal(t.mainIdea.prompt,'P30の文章の中で、筆者が一番言いたいことは何か。');
+assert.equal(plain(t.mainIdea.promptReading),t.mainIdea.prompt);
+assert.deepEqual(json(t.mainIdea.choiceReadings.map(plain)),json(t.mainIdea.choices));
+assert.deepEqual(json(t.mainIdea.choices),['アリの組織の中で、普通に働くアリが6割もいること。','スタープレイヤーを集めたチームが優勝できなくて、がっかりした。','「うっかり八兵衛」が出てくると、気持ちが落ち着く。','組織に脇役たちがいないと、その組織はだめになっていく。']);assert.equal(t.mainIdea.answer,3);
+assert.match(t.answers.truth.text,/①× ②○ ③○.*④×/);assert.match(t.answers.completion.text,/脇役たち/);assert.match(t.answers.discussion.text,/普通に働くアリ.*独立|普通に働くアリ.*獨立/);assert.equal(t.followup,'あなたはどんな存在になりたいですか？');
+const refs=new Set();function pages(o){if(!o||typeof o!=='object')return;if(Array.isArray(o.pages))o.pages.forEach(p=>refs.add(p));Object.values(o).forEach(pages)}pages(t);assert.deepEqual([...refs].sort((a,b)=>a-b),Array.from({length:40},(_,i)=>i+1));
+assert.match(t.block({title:'<script>',text:'<img>',pages:[1],examples:[],links:[]}),/&lt;script&gt;/);
+const pdf=t.pdf,pdfBytes=await readFile(pdf);assert.equal(createHash('sha256').update(pdfBytes).digest('hex'),'27f40579137534661b91d62104c037ad266785b9817d355baf378f4740a1f447');
+const manifest={self:{}};vm.runInNewContext(await readFile('assets/offline-assets.js','utf8'),manifest);assert(!manifest.self.JPY5_OFFLINE_MANIFEST.assets.includes(pdf));assert(manifest.self.JPY5_OFFLINE_MANIFEST.assets.includes('assets/ch15-teacher-nov28.js'));
+const server=spawn(process.execPath,['scripts/serve-public.mjs'],{stdio:['ignore','pipe','pipe']}),base='http://127.0.0.1:8000';let browser;
+const noRuby=loc=>loc.evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll('rt').forEach(n=>n.remove());return copy.textContent});
+try{
+ await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('preview failed');})]);
+ const r=await fetch(base+'/'+pdf);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'application/pdf');assert.deepEqual(Buffer.from(await r.arrayBuffer()),pdfBytes);
+ const head=await fetch(base+'/'+pdf,{method:'HEAD'});assert.equal(head.status,200);assert.equal(head.headers.get('content-length'),String(pdfBytes.length));assert.equal((await head.arrayBuffer()).byteLength,0);
+ assert.equal((await fetch(base+'/assets/worksheets/unlisted.pdf')).status,404);
+ browser=await chromium.launch({headless:true,channel:process.env.JPY5_BROWSER_CHANNEL||'msedge'});
+ const ctx=await browser.newContext({serviceWorkers:'block'}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));await ctx.route('https://**/*',r=>r.abort());await ctx.route('**/assets/firebase-sync.mjs',r=>r.fulfill({contentType:'text/javascript',body:'export const initialiseFirebaseSync=()=>{};'}));
+ await page.goto(base+'/chapter-15-reading.html?mode=teacher');assert.equal(await page.locator('[data-reading-mode="teacher"].active').count(),1);assert.equal(await page.locator('[data-teacher-paragraph]').count(),6);assert.equal(await page.locator('.teacher-addition[open]').count(),0);assert.equal(await page.locator('.l15-teacher-paper a[download]').getAttribute('href'),pdf);
+ const initialAudio=await page.locator('audio[controls]').first().getAttribute('src');assert.equal(initialAudio,'assets/audio/reading/sound202406141718353195.mp3');
+ if((await page.locator('#furigana-toggle').textContent()).includes('OFF'))await page.locator('#furigana-toggle').click();
+ const first=page.locator('.teacher-addition').first();await first.locator('summary').focus();await page.keyboard.press('Enter');assert(await first.locator('.teacher-addition-body').isVisible());await page.keyboard.press('Space');assert(!await first.locator('.teacher-addition-body').isVisible());
+ assert(await page.locator('.l15-teacher-paper ruby').count()>0);const beforeFont=await page.locator('.l15-teacher-paper .teacher-addition-body').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize));await page.locator('#font-up').click();const afterFont=await page.locator('.l15-teacher-paper .teacher-addition-body').first().evaluate(e=>parseFloat(getComputedStyle(e).fontSize));assert(afterFont>=beforeFont);await page.locator('#font-down').click();await page.locator('#furigana-toggle').click();assert.equal(await page.locator('.l15-teacher-paper ruby').count(),0);await page.locator('#furigana-toggle').click();
+ await page.goto(base+'/chapter-15-reading.html?mode=questions#teacher-main-idea');assert.equal(await page.locator('[data-textbook-draft]').count(),15);assert.equal(await page.locator('#teacher-main-idea input').count(),4);assert.equal(await page.locator('[data-teacher-main-answer][open]').count(),0);assert(await page.locator('#teacher-main-idea ruby').count()>0);assert.match(await noRuby(page.locator('.l15-teacher-followup')),/あなたはどんな存在になりたいですか？/);
+ assert.equal(await page.locator('.ch14-official-answer:not([hidden]),.ch14-model-answer:not([hidden])').count(),0);
+ const storageBefore=await page.evaluate(()=>localStorage.getItem('jpy5.chapter15.reading'));await page.locator('#teacher-main-idea input[value="3"]').check();assert.equal(await page.evaluate(()=>localStorage.getItem('jpy5.chapter15.reading')),storageBefore,'unscored radio must not save to reading history');
+ await page.locator('[data-teacher-main-answer] summary').press('Enter');assert.match(await noRuby(page.locator('[data-teacher-main-answer] > div')),/④ 組織に脇役たちがいないと/);
+ for(const attr of ['truth','confirm','table']){await page.locator(`[data-${attr}-reveal]`).click();const panel=page.locator(attr==='truth'?'[data-truth-official]':`[data-${attr}-answer]`);assert(await panel.isVisible());assert.equal(await panel.locator('details[open]').count(),0);await panel.locator('summary').press('Enter');assert(await panel.locator('.teacher-addition-body').isVisible());}
+ assert.match(await noRuby(page.locator('[data-confirm-answer]')),/脇役たち/);assert.match(await page.locator('[data-confirm-answer] .teacher-addition-body').textContent(),/老師寫「脇役」/);
+ await page.evaluate(()=>localStorage.setItem('jpy5.lesson14.quiz2.26a.drafts.v1','{"preserve":"yes"}'));
+ for(const [id,val] of [['discuss-2','配角的看法與理想'],['challenge-writing','私は組織にいろいろな役割が必要だと思います。'],['complete-4-1','脇役']])await page.locator(`[data-textbook-draft="${id}"]`).fill(val);
+ assert.equal(await page.locator('[data-char-count="challenge-writing"]').textContent(),'私は組織にいろいろな役割が必要だと思います。'.length.toString());
+ await page.reload();assert.equal(await page.locator('[data-textbook-draft="discuss-2"]').inputValue(),'配角的看法與理想');assert.equal(await page.locator('[data-textbook-draft="complete-4-1"]').inputValue(),'脇役');assert.equal(await page.locator('.teacher-addition[open]').count(),0);assert.equal(await page.evaluate(()=>localStorage.getItem('jpy5.lesson14.quiz2.26a.drafts.v1')),'{"preserve":"yes"}');
+ await page.goto(base+'/chapter-15-vocabulary.html#vocab-list');assert.equal(await page.locator('.vocab-row').count(),146);assert.equal(await page.locator('.vocab-row .l15-teacher-note').count(),48);assert.equal(await page.locator('.vocab-row details[open]').count(),0);assert.equal(await page.locator('#vocab-116 details').count(),0);
+ assert.equal(new Set(await page.locator('.vocab-row').evaluateAll(a=>a.map(x=>x.id))).size,146);
+ await page.locator('#vocab-search').fill('落とす');assert.equal(await page.locator('.vocab-row').count(),1);assert.equal(await page.locator('.vocab-row').getAttribute('id'),'vocab-108');await page.locator('#vocab-108 summary').press('Enter');assert(await page.locator('#vocab-108 .teacher-addition-body').isVisible());await page.locator('#vocab-108 summary').press('Space');assert.equal(await page.locator('#vocab-108 details[open]').count(),0);
+ await page.locator('#vocab-search').fill('主役');assert.equal(await page.locator('#vocab-121').count(),1);await page.locator('#vocab-search').fill('');
+ await page.goto(base+'/chapter-15-notes.html');assert.equal(await page.locator('.grammar-card').count(),9);assert.equal(await page.locator('.l15-teacher-note').count(),6);assert.equal(await page.locator('.l15-teacher-note[open]').count(),0);await page.locator('.l15-teacher-note summary').first().press('Enter');assert(await page.locator('.l15-teacher-note .teacher-addition-body').first().isVisible());
+ await mkdir('tmp/lesson15-nov28-browser',{recursive:true});
+ for(const width of [390,810,1280]){await page.setViewportSize({width,height:900});for(const route of ['reading.html?mode=teacher','reading.html?mode=questions','vocabulary.html','notes.html']){await page.goto(base+'/chapter-15-'+route);await page.locator('.l15-teacher-note').first().waitFor({state:'attached'});await page.evaluate(()=>document.querySelectorAll('.teacher-addition').forEach(d=>d.open=true));for(const theme of ['light','dark']){await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width} ${theme} ${route} overflow`);}if(width===390&&route==='reading.html?mode=teacher'){await page.locator('[data-teacher-paragraph="3"]').screenshot({path:'tmp/lesson15-nov28-browser/reading-phone-dark.png'});}if(width===390&&route==='reading.html?mode=questions'){await page.evaluate(()=>document.documentElement.dataset.theme='light');await page.locator('#teacher-main-idea').screenshot({path:'tmp/lesson15-nov28-browser/main-idea-phone-light.png'});}}}
+ await page.goto(base+'/chapter-15-reading.html?mode=teacher#teacher-culture');assert.equal(await page.locator('[data-reading-mode="teacher"].active').count(),1);assert(await page.locator('#teacher-culture').isVisible());
+ await page.goto(base+'/chapter-15-reading.html?mode=invalid');assert.equal(await page.locator('[data-reading-mode].active').count(),1);
+ await page.goto(base+'/chapter-15-review.html');assert.equal(await page.locator('#teacher-nov28 a').count(),6);await page.locator('#teacher-nov28 a[href*="mode=teacher"]').first().click();await page.locator('[data-reading-mode="teacher"].active').waitFor();assert.equal(await page.locator('[data-reading-mode="teacher"].active').count(),1);
+ // Fresh explicit offline package with real service worker; no PDF is cached.
+ const off=await browser.newContext(),op=await off.newPage();await off.route('https://**/*',r=>r.abort());await op.goto(base+'/chapter-15-reading.html?mode=teacher');await op.waitForFunction(()=>!!navigator.serviceWorker.controller&&document.querySelector('.pwa-status')?.dataset.state==='online');await op.locator('.pwa-status').click();await op.locator('[data-offline-download]').click();await op.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});await op.locator('[data-offline-close]').click();await off.setOffline(true);await op.reload();assert.equal(await op.locator('[data-teacher-paragraph]').count(),6);assert.equal(await op.locator('.teacher-addition[open]').count(),0);
+ await op.goto(base+'/chapter-15-reading.html?mode=questions');await op.locator('[data-textbook-draft="discuss-2"]').fill('離線的個人看法');await op.locator('[data-teacher-main-answer] summary').click();assert(await op.locator('[data-teacher-main-answer] > div').isVisible());await op.reload();assert.equal(await op.locator('[data-textbook-draft="discuss-2"]').inputValue(),'離線的個人看法');assert.equal(await op.locator('.teacher-addition[open]').count(),0);
+ for(const route of ['vocabulary','notes']){await op.goto(base+`/chapter-15-${route}.html`);assert.equal(await op.locator('.l15-teacher-note').count(),route==='vocabulary'?48:6);assert.equal(await op.locator('.l15-teacher-note[open]').count(),0);}
+ assert.equal(await op.evaluate(async path=>!!await caches.match(path),pdf),false);await off.close();assert.deepEqual(errors,[]);
+ console.log('PASS Lesson15 Nov28: source mapping all40 slides/6 app paragraphs/7 condition links, exact teacher variants and main-idea④; original core data/IDs/audio unchanged; 15 existing drafts retained; hidden answers, keyboard,48 searchable vocab notes/6 grammar notes, native unscored self-check, font/furigana,390/810/1280 light+dark/deep links; fresh SW offline reading/notes/vocab/drafts; original PDF exact SHA256, GET/HEAD, excluded offline.');
+}finally{await browser?.close();server.kill();}

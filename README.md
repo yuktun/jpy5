@@ -166,3 +166,17 @@ node scripts/test-pwa.mjs
 The sync regression uses two isolated storage fixtures and a mocked Firestore service; it never logs in or writes real account progress. A live two-device Google account check is still a separate release verification.
 
 Before releasing, enable Google in Firebase Authentication, add `yuktun.github.io` as an authorized domain, and deploy `firestore.rules` from this repository. The web configuration is public by design; Firebase Authentication and the owner-only Firestore rules enforce access control.
+
+### Lesson 14 Quiz② (26A)
+
+`chapter-14-review.html#lesson14-quiz2` adds the supplied five-page worksheet after Teacher Exercise, following Lesson 13 Quiz①: 11 parts, 43 question groups, 100 source marks. Text and independently compiled model answers with Traditional Chinese explanations are available offline; answers are hidden until requested. Native text/radio drafts use only `jpy5.lesson14.quiz2.26a.drafts.v1` in this browser and do not enter scored quiz history or sync. Open responses are examples, not unique or official answers.
+
+The original PDF (`assets/worksheets/lesson14-quiz2-26a.pdf`) is downloadable online. The exact supplied MP3 (`assets/audio/lesson14-quiz2-dictation.mp3`) uses the existing approved-account player, shared playback speeds and access clearing/retry behavior. These files are public assets, excluded from the offline package; UI approval does not protect direct file access. The local public preview allowlists these exact two paths; the historical Lesson 13 quiz recording exclusion remains unchanged.
+
+Dictation models are based on two machine transcriptions, each agreeing across three repetitions, with the homophone シュート normalized to 首都 from context. No human listening or official key is claimed. XI retains the supplied passage's years/figures for reading comprehension and does not present them as verified current statistics.
+
+Run `node scripts/test-lesson14-quiz2.mjs` for source, drafts, answer disclosure, layout, online assets and offline checks; `node scripts/test-quiz14-audio.mjs` exercises real supplied audio with injected approval/denial fixtures. Shared worksheet rendering lives in `assets/teacher-quiz-renderer.js`; Lesson 13 retains its data, anchors, DOM class contracts and draft key.
+
+### Lesson 15 teacher notes · 28 November 2026
+
+The 40-page reading handout is integrated into `chapter-15-reading.html?mode=teacher`, existing textbook activities, 48 searchable vocabulary notes and 6 existing grammar patterns, with review shortcuts. Source slide pages, Chinese explanations and optional Japanese ruby follow the existing teacher-note format. Existing passages/audio, 146 vocabulary cards, 15 draft fields and scored quizzes remain intact. Teacher answers and differing App examples are attributed separately. The exact original PDF is downloadable online and excluded from the offline package; new notes work offline. See `LESSON15_NOV28_SOURCE_AUDIT.md` and run `node scripts/test-lesson15-nov28.mjs`.

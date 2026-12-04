@@ -5,13 +5,17 @@ import {readFile,readdir} from 'node:fs/promises';
 import vm from 'node:vm';
 const context={self:{}};vm.runInNewContext(await readFile('assets/offline-assets.js','utf8'),context);
 const allowed=new Set([...context.self.JPY5_OFFLINE_MANIFEST.assets,'sw.js','assets/offline-assets.js']);
-// Publish only the two public recording directories, not protected quiz audio.
+// Publish the public reading/listening directories and exact supplied Lesson 14/15 files.
+// Keep the historical Lesson 13 quiz recording excluded from this preview.
+allowed.add("assets/audio/lesson14-quiz2-dictation.mp3");
+allowed.add("assets/worksheets/lesson14-quiz2-26a.pdf");
+allowed.add("assets/worksheets/lesson15-reading-teacher-20261128.pdf");
 for(const directory of ['assets/audio/reading','assets/audio/listening']) {
   for(const entry of await readdir(directory,{withFileTypes:true})) {
     if(entry.isFile() && entry.name.endsWith('.mp3')) allowed.add(`${directory}/${entry.name}`);
   }
 }
-const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',png:'image/png',svg:'image/svg+xml',md:'text/plain',mp3:'audio/mpeg'};
+const types={html:'text/html',js:'text/javascript',mjs:'text/javascript',css:'text/css',json:'application/json',webmanifest:'application/manifest+json',png:'image/png',svg:'image/svg+xml',md:'text/plain',mp3:'audio/mpeg',pdf:'application/pdf'};
 createServer(async(req,res)=>{
   const path=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';
   if(!['GET','HEAD'].includes(req.method)||!allowed.has(path))return res.writeHead(404).end();

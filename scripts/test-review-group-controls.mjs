@@ -68,13 +68,14 @@ try{
    await page.waitForFunction(lesson=>JSON.parse(localStorage.getItem('jpy5-navigation-last-visit-v1'))?.lesson===lesson,lesson);
    const before=await snapshot(page);
    const exercise=page.locator('#teacher-exercise');await checkGroup(exercise,3);
-   if(lesson===13){
-    const quiz=page.locator('#lesson13-quiz1');await checkGroup(quiz,9);
+   if(lesson===13 || lesson===14){
+    const count=lesson===13?9:11;
+    const quiz=page.locator(lesson===13?'#lesson13-quiz1':'#lesson14-quiz2');await checkGroup(quiz,count);
     await exercise.locator('[data-review-group-toggle]').click();
     assert.equal(await quiz.locator(':scope > details[open]').count(),0,'Exercise must not expand Quiz');
     await quiz.locator('[data-review-group-toggle]').click();
     await exercise.locator('[data-review-group-toggle]').click();
-    assert.equal(await quiz.locator(':scope > details[open]').count(),9,'Exercise must not collapse Quiz');
+    assert.equal(await quiz.locator(':scope > details[open]').count(),count,'Exercise must not collapse Quiz');
     assert.equal(await quiz.locator('.quiz13-answer[open]').count(),0);
     await quiz.locator('[data-review-group-toggle]').click();
    }
@@ -84,7 +85,7 @@ try{
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }
    if(width===390&&lesson===13){await exercise.scrollIntoViewIfNeeded();await page.screenshot({path:resolve(artifacts,'lesson13-collapsed-phone.png')});}
-   if(width===390)summary.lessons.push({lesson,exerciseSections:3,quizSections:lesson===13?9:0});
+   if(width===390)summary.lessons.push({lesson,exerciseSections:3,quizSections:lesson===13?9:lesson===14?11:0});
   }
   console.log(`PASS controls: lessons 13–20 at ${width}px, keyboard, mixed state, individual/repeated toggles, answer secrecy, group isolation and unchanged storage.`);
  }
@@ -102,7 +103,7 @@ try{
  assert.equal(await page.locator('#quiz13-IX').getAttribute('open'),'');assert.equal(await page.locator('.quiz13-answer[open]').count(),0);
  summary.draftsAndExplicitRevealPreserved=true;summary.deepLinkPreserved=true;
  const touch=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'}),tp=await touch.newPage();
- await tp.goto(`${base}/chapter-14-review.html`);const tb=tp.locator('[data-review-group-toggle]');await tb.tap();assert.equal(await tp.locator('#teacher-exercise > details[open]').count(),3);await tb.tap();assert.equal(await tp.locator('#teacher-exercise > details[open]').count(),0);await touch.close();summary.touchEmulation=true;
+ await tp.goto(`${base}/chapter-14-review.html`);const tb=tp.locator('#teacher-exercise [data-review-group-toggle]');await tb.tap();assert.equal(await tp.locator('#teacher-exercise > details[open]').count(),3);await tb.tap();assert.equal(await tp.locator('#teacher-exercise > details[open]').count(),0);await touch.close();summary.touchEmulation=true;
  const denied=await browser.newContext({serviceWorkers:'block'});await denied.addInitScript(()=>{Storage.prototype.getItem=Storage.prototype.setItem=()=>{throw Error('Storage denied');};});const dp=await denied.newPage();await dp.goto(`${base}/chapter-13-review.html`);await dp.locator('#lesson13-quiz1 [data-review-group-toggle]').click();assert.equal(await dp.locator('.quiz13-section[open]').count(),9);assert.equal(await dp.locator('.quiz13-answer[open]').count(),0);await denied.close();summary.deniedStorage=true;
  // The existing scored quiz has no section containers; keep its flow untouched.
  for(let lesson=13;lesson<=20;lesson++){

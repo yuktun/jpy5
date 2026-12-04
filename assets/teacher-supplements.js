@@ -2,11 +2,11 @@
 window.JPY5ReviewGroups ||= (() => {
   const initialized = new WeakSet();
   function init() {
-    for (const group of document.querySelectorAll('#teacher-exercise, #lesson13-quiz1')) {
+    for (const group of document.querySelectorAll('#teacher-exercise, #lesson13-quiz1, #lesson14-quiz2')) {
       const sections = [...group.querySelectorAll(':scope > details.teacher-exercise')];
       if (!sections.length || initialized.has(group)) continue;
       initialized.add(group);
-      const label = group.id === 'teacher-exercise' ? 'Exercise' : 'Quiz①';
+      const label = group.id === 'teacher-exercise' ? 'Exercise' : group.id === 'lesson14-quiz2' ? 'Quiz②' : 'Quiz①';
       const toolbar = document.createElement('div');
       toolbar.className = 'review-group-controls';
       const button = document.createElement('button');

@@ -1,0 +1,7 @@
+.l15-teacher-paper .teacher-addition-body { font-size: var(--reading-size,1.1rem); }
+.l15-teacher-paper .teacher-paragraph { margin: 2rem 0; scroll-margin-top: 8rem; }
+.l15-main-idea fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .6rem; }
+.l15-main-idea label { display: flex; gap: .7rem; padding: .6rem 0; line-height: 1.8; }
+.l15-main-idea input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; }
+.l15-teacher-followup { padding: .7rem; border-left: 3px solid var(--primary); }
+#teacher-main-idea, #teacher-culture { scroll-margin-top: 9rem; }
