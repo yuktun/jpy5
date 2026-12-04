@@ -1,6 +1,9 @@
 // Lesson 17 延伸學習校訂層。來源例句保留在 ch17-data.js；本檔只整理應用程式補充內容。
 (() => {
   const extras=window.JPY5_GRAMMAR_EXTRA||[];
+  // The focused supplements now contain these corrections themselves. Keep the
+  // legacy fallback for older cached data, but never overwrite reviewed entries.
+  if(extras.length===10 && extras.every(extra=>extra.reviewVersion==='2026-12-04' && extra.lessonFocus && extra.priorLearning && !extra.exercises))return;
   const comparisons={
     karanaru:{headings:["～からなる","～でできている"],rows:[["焦點","組織、制度、群體的構成","物品的材料或製法"],["例","五人からなるチーム","木でできている机"]]},
     toshitewa:{headings:["としては","にしては"],rows:[["核心","提出立場、分類或列舉項目","實際結果偏離一般預期"],["例","問題点としては価格だ","初心者にしては上手だ"]]},

@@ -148,15 +148,11 @@ for (const file of grammarExtraFiles) {
   }
 }
 const lesson13Extras = await grammarExtras("ch13-grammar-extra-data.js");
-const listeningExpressions = lesson13Extras.find(extra => extra.title === "聽講？即係話？係咪呀？");
+const listeningExpressions = lesson13Extras.find(extra => extra.grammarIds.includes("ndatte"));
 assert.deepEqual(JSON.parse(JSON.stringify(listeningExpressions.comparison)), {
-  headings: ["表達", "功能"],
-  rows: [
-    ["～んだって？", "確認從別處聽到的消息"],
-    ["つまり～ってこと？", "總結並確認自己的理解"],
-    ["～よね", "確認共享資訊／尋求認同"]
-  ]
-}, "Lesson 13 listening-expression comparison must remain a two-column table without undefined cells");
+  headings: ["表達", "重點"],
+  rows: [["～んだって", "日常口語轉述；升調可確認"], ["～そうです（傳聞）", "較適合一般禮貌的資訊轉述"], ["～よね", "尋求認同，不必涉及第三方消息"]]
+}, "Focused Lesson 13 comparison must remain a two-column table without undefined cells");
 assert(notes.includes('const [label, ...values] = row;'), "two-column comparisons must render one row header and one value cell");
 assert(notes.includes('values.map(value => `<td>${escapeHtml(value)}</td>`).join("")'), "three-column comparisons must retain every comparison value");
 assert.match(analytics, /location\.origin !== "https:\/\/sasukimm\.github\.io"/);

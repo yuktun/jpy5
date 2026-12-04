@@ -42,8 +42,11 @@ const necessity = pattern(twenty, "shikanakatta");
 const extension = twenty.JPY5_GRAMMAR_EXTRA.find(card => card.grammarIds.includes(necessity.id));
 for (const card of [necessity, extension]) {
   assert.match(String(card.formation), /しかない／しかなかった/);
-  assert.match(card.examples[1][0], /やめさせるしかなかった。$/);
+
 }
+assert.match(necessity.examples[1][0], /やめさせるしかなかった。$/);
+assert(extension.commonMistakes.some(text => /誤印.*しかなかった/.test(text)), "source typo caution retained");
+assert(extension.examples.every(([jp]) => !jp.includes("しかなった")), "no typo in authored examples");
 assert.match(pattern(eighteen, "monoda").examples.find(([jp]) => jp.startsWith("会社の問題"))[1], /公司/);
 assert.match(eighteen.JPY5GrammarRuby.render("金というのは"), /金<rt>かね/);
 for (const [base, reading] of [["出せ", "だせ"], ["出し", "だし"], ["出す", "だす"]]) {

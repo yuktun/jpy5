@@ -22,7 +22,7 @@ assert.match(block(grammar.toitta),/<ruby>5月<rt>ごがつ<\/rt><\/ruby><ruby>5
 assert.match(grammar.niwatatte.text,/校對補充[^\n]+手術歷時三小時/);
 const grammarExtras=c.window.JPY5_GRAMMAR_EXTRA;
 assert(grammarExtras.find(note=>note.grammarIds.includes('towa')).explanation.some(text=>text.includes('人生とは一体何だろうか')));
-assert(grammarExtras.find(note=>note.grammarIds.includes('wakeda')).explanation.some(text=>text.includes('「～のではないだろうか」和「～んじゃないでしょうか」都可委婉提出推測')));
+assert(grammarExtras.find(note=>note.grammarIds.includes('nodewanaidarouka')).explanation.some(text=>text.includes('「～のではないだろうか」和「～んじゃないでしょうか」都可委婉提出推測')));
 // Canonical digest of the audited notes, including the corrected May 5 reading and span clarification.
 assert.equal(createHash('sha256').update(JSON.stringify({version:1,notes:grammar})).digest('hex'),
   '329a35b3c36154ffd3cf60e230ade34913ab0977aa0676926cd1fe5ac3b47d1d');

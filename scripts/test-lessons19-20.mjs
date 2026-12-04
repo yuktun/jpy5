@@ -26,7 +26,10 @@ for (const lesson of [19,20]) {
   for (const card of data.JPY5_GRAMMAR_EXTRA) {
     assert.equal(card.grammarIds.length,1);
     const pattern=patterns.find(item=>item.id===card.grammarIds[0]); assert(pattern);
-    assert(card.examples.every(example=>pattern.examples.some(source=>source[0]===example[0]&&source[1]===example[1])));
+    assert(card.lessonFocus && card.priorLearning);
+    assert.notEqual(card.summary, pattern.note, 'supplement must add teaching beyond the source note');
+    assert(card.examples.every(example=>!pattern.examples.some(source=>source[0]===example[0])), 'supplement uses distinct practice examples; source preservation is checked by test-grammar-extras.mjs');
+    assert(!card.comparison.headings.includes("來源"), 'comparisons teach a language distinction');
   }
   assert.equal(data.JPY5_DATA.questions.length,patterns.length*2); assert(data.JPY5_DATA.questions.every(q=>q.answer>=0&&q.answer<q.options.length));
   assert.equal(reading.title,e.reading); assert.equal(reading.paragraphs.length,5); assert(reading.paragraphs.every(p=>p.jp&&p.zh));
