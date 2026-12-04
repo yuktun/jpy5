@@ -26,3 +26,20 @@
 
 /* Word-bank buttons use the same help styling as practice questions. */
 .quiz13-bank.teacher-word-bank li { border:0; padding:0; }
+
+/* Complete answer sheet: native modal, with a fixed header and its own scroll area. */
+.quiz-all-answers-trigger { flex: 0 0 auto; align-self: start; }
+.quiz-answer-sheet { box-sizing: border-box; width: min(720px, calc(100vw - 24px)); max-width: none; max-height: 90vh; max-height: 90dvh; padding: 0; color: var(--ink); background: var(--white); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 70px rgb(0 0 0 / .3); }
+.quiz-answer-sheet[open] { display: flex; flex-direction: column; }
+.quiz-answer-sheet::backdrop { background: rgb(0 0 0 / .65); }
+.quiz-answer-sheet-head { display: flex; align-items: flex-start; gap: 1rem; flex: 0 0 auto; padding: 1rem; border-bottom: 1px solid var(--line); }
+.quiz-answer-sheet-head h2 { margin: 0; font-size: 1.1rem; line-height: 1.7; overflow-wrap: anywhere; }
+.quiz-answer-sheet-head p { margin: .4rem 0 0; font-size: .85rem; color: var(--muted); }
+.quiz-answer-sheet-head button { flex: 0 0 auto; margin-left: auto; }
+.quiz-answer-sheet-body { min-height: 0; padding: 0 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; }
+.quiz-answer-sheet-body h3 { margin: 1.2rem 0 .5rem; }
+.quiz-answer-sheet-body ol { padding-inline-start: 1.6rem; }
+.quiz-answer-sheet-body li { padding: .3rem 0; }
+.quiz-answer-sheet-text { margin: .3rem 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
+.quiz-answer-sheet-reading, .quiz-answer-sheet-note { font-size: .9rem; color: var(--muted); }
+.quiz-answer-sheet :focus-visible { outline: 3px solid var(--accent,#176b6b); outline-offset: 3px; }

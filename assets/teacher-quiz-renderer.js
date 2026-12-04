@@ -10,7 +10,7 @@ window.JPY5TeacherQuiz = (host, data, wordHelp, config) => {
     const saved = JSON.parse(localStorage.getItem(key) || "{}");
     if (saved && typeof saved === "object" && !Array.isArray(saved)) drafts = saved;
   } catch { canSave = false; }
-  host.innerHTML = `<div class="teacher-supplement-header"><div><span class="teacher-label">${esc(eyebrow)}</span><h2 id="${prefix}-title">${esc(heading)}</h2><p lang="ja">${esc(data.title)}</p></div></div>
+  host.innerHTML = `<div class="teacher-supplement-header"><div><span class="teacher-label">${esc(eyebrow)}</span><h2 id="${prefix}-title">${esc(heading)}</h2><p lang="ja">${esc(data.title)}</p></div><button type="button" class="secondary-button quiz-all-answers-trigger" data-quiz-all-answers aria-haspopup="dialog" aria-controls="${prefix}-all-answers-dialog">全卷答案</button></div>
     <p class="teacher-source-note">${sourceNote}</p>
     <p>先作答，再按「顯示參考答案」核對。呢份練習不自動計分，亦不改動原有測驗成績。草稿只儲存在本機瀏覽器。</p>
     <nav class="quiz13-nav" aria-label="${esc(navLabel)}">${data.sections.map(s=>`<a href="#${prefix}-${s.id}">${s.id}</a>`).join("")}</nav>
@@ -35,6 +35,22 @@ window.JPY5TeacherQuiz = (host, data, wordHelp, config) => {
             `<details class="quiz13-answer"><summary>${item.open?"顯示參考答案（示範；非唯一答案）":"顯示參考答案"}</summary><div><p class="suggested-note">參考答案 · 原 PDF 未附官方答案</p>${item.provenance?`<p class="teacher-source-note">${esc(item.provenance)}</p>`:""}<p lang="ja" class="quiz13-source-text">${esc(item.answer)}</p>${item.reading?`<p lang="ja" class="quiz13-source-text"><span>假名讀法：</span>${esc(item.reading)}</p>`:""}${item.explanation?`<p>${esc(item.explanation)}</p>`:""}${item.lessonContext?`<div class="quiz13-context-source"><p><a href="${esc(item.lessonContext.href)}">${esc(item.lessonContext.label)}</a></p>${item.lessonContext.note?`<p>${esc(item.lessonContext.note)}</p>`:""}</div>`:""}</div></details>`}
         </li>`;
       }).join("")}</ol></div></details>`).join("")}`;
+  // One source-order answer sheet; it never reads personal drafts or changes disclosures.
+  const answerTrigger = host.querySelector("[data-quiz-all-answers]");
+  const answerDialog = document.createElement("dialog");
+  answerDialog.id = `${prefix}-all-answers-dialog`;
+  answerDialog.className = "quiz-answer-sheet";
+  answerDialog.setAttribute("aria-labelledby", `${prefix}-all-answers-title`);
+  answerDialog.innerHTML = `<header class="quiz-answer-sheet-head"><div><h2 id="${prefix}-all-answers-title">${esc(data.title)} · 全卷答案</h2><p>參考答案（非官方）；開放題為示例</p></div><button type="button" class="secondary-button" data-answer-sheet-close autofocus>關閉</button></header>
+    <div class="quiz-answer-sheet-body">${data.sections.map(section=>`<section data-answer-sheet-section="${esc(section.id)}"><h3>${esc(section.id)}</h3>${section.id==="I"&&section.items.some(item=>item.provenance)?'<p class="quiz-answer-sheet-note">機器轉寫，未經真人聽校</p>':""}<ol>${section.items.map(item=>`<li><p class="quiz-answer-sheet-text" data-answer-sheet-answer lang="ja">${esc(item.unavailable?"答案未提供":item.answer)}</p>${item.reading&&!item.unavailable?`<p class="quiz-answer-sheet-text quiz-answer-sheet-reading" data-answer-sheet-reading lang="ja" aria-label="假名讀法">${esc(item.reading)}</p>`:""}</li>`).join("")}</ol></section>`).join("")}</div>`;
+  host.append(answerDialog);
+  answerTrigger.addEventListener("click", () => {
+    if (answerDialog.open) return;
+    answerDialog.showModal();
+    answerDialog.querySelector(".quiz-answer-sheet-body").scrollTop = 0;
+  });
+  answerDialog.querySelector("[data-answer-sheet-close]").addEventListener("click", () => answerDialog.close());
+  answerDialog.addEventListener("close", () => answerTrigger.focus({preventScroll:true}));
   const status = host.querySelector(".quiz13-save-status");
   const announce = () => { status.textContent = canSave ? "草稿會自動儲存在本機；參考答案預設隱藏。" : "本機儲存暫不可用；仍可作答及查看參考答案，重新載入後草稿可能不保留。"; };
   host.querySelectorAll("[data-draft]").forEach(input => {
