@@ -128,7 +128,7 @@ window.JPY5_L14_TEACHER = (() => {
   const paragraph = (id,furigana) => blocks(reading[id],furigana);
   const dialogue = (text,furigana) => blocks(conversation.filter(entry=>text.includes(entry.match)),furigana);
   function exercises(furigana=true) {
-    return `<section id="teacher-response-practice" class="teacher-review-shortcuts"><h3>老師練習 · あいづち與結局</h3><p>按情境選擇回應。答案是投影片的紅框選項；不計分。最後兩題為情境節錄。</p>${responsePractice.map((q,i)=>`<article class="l14-response-task"><p lang="ja">${i+1}. ${jp(q.prompt,furigana)}</p><ol>${q.choices.map(choice=>`<li lang="ja">${jp(choice,furigana)}</li>`).join("")}</ol><details class="l14-teacher-answer"><summary>顯示老師答案</summary><p lang="ja">${q.answer+1}. ${jp(q.choices[q.answer],furigana)}</p><p>${esc(q.why)}</p>${source({source:"c31",pages:q.page})}</details></article>`).join("")}</section>`;
+    return `<section id="teacher-response-practice" class="teacher-review-shortcuts"><h3>老師練習 · あいづち與結局</h3><p>按情境選擇回應。答案是投影片的紅框選項；不計分。最後兩題為情境節錄。</p>${responsePractice.map((q,i)=>`<article class="l14-response-task"><p lang="ja">${i+1}. ${jp(q.prompt,furigana)}</p><ol>${q.choices.map(choice=>`<li lang="ja">${jp(choice,furigana)}</li>`).join("")}</ol>${window.JPY5ExerciseHelp?.render(`listening-teacher:${q.id}`)||""}<details class="l14-teacher-answer"><summary>顯示老師答案</summary><p lang="ja">${q.answer+1}. ${jp(q.choices[q.answer],furigana)}</p><p>${esc(q.why)}</p>${source({source:"c31",pages:q.page})}</details></article>`).join("")}</section>`;
   }
   return {novemberPractice,sources,reading,readingAnswers,conversation,listeningGuide,endingGuide,background,practice,responsePractice,vocabulary,block,blocks,paragraph,dialogue,exercises,jp};
 })();

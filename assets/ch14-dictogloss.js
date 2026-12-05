@@ -22,6 +22,7 @@
     ['なくならないわけです', '～わけだ']
   ];
 
+  exercise.querySelector('[data-dictogloss-prompts]').insertAdjacentHTML('beforebegin',window.JPY5ExerciseHelp?.render('dictogloss')||'');
   const key = 'jpy5.chapter14.dictogloss.v1';
   let draft = [];
   try {

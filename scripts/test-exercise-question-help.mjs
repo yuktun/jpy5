@@ -17,7 +17,10 @@ const parseContext=await browser.newContext({javaScriptEnabled:false,serviceWork
 async function canonical(html,strip){
  await parse.setContent(html);
  return parse.evaluate(strip=>{
-  if(strip){document.querySelectorAll('.exercise-question-help,.exercise-source-page,.exercise-question-help-intro,link[href="assets/exercise-question-help.css?v=1"]').forEach(x=>x.remove());document.querySelectorAll('[data-exercise-question],[data-question-pages]').forEach(x=>{x.removeAttribute('data-exercise-question');x.removeAttribute('data-question-pages')})}
+  if(strip){document.querySelectorAll('.exercise-question-help,.exercise-source-page,.exercise-question-help-intro,link[href^="assets/exercise-question-help.css?"],script[src^="assets/exercise-question-help.js?"],script[src*="-exercise-help-data.js?"]').forEach(x=>x.remove());document.querySelectorAll('[data-exercise-question],[data-question-pages]').forEach(x=>{x.removeAttribute('data-exercise-question');x.removeAttribute('data-question-pages')})}
+  // Cache-version changes are expected; source paths and all other attributes
+  // remain part of the original DOM comparison.
+  document.querySelectorAll('script[src]').forEach(x=>x.setAttribute('src',x.getAttribute('src').replace(/([?&]v=)[^&]+/,'$1VERSION')));
   function tree(n){if(n.nodeType===3){const t=n.textContent.replace(/\s+/g,' ').trim();return t?['text',t]:null}if(n.nodeType===8)return ['comment',n.textContent];if(n.nodeType!==1)return null;return[n.tagName,[...n.attributes].map(a=>[a.name,a.value]).sort((a,b)=>a[0].localeCompare(b[0])),[...n.childNodes].map(tree).filter(Boolean)]}
   return tree(document.documentElement);
  },strip);
@@ -80,7 +83,7 @@ try{
  await op.evaluate(()=>localStorage.setItem('jpy5.chapter13.exerciseHelpSentinel','offline-preserve'));
  const utilities=op.locator('.site-utilities:not([open]) > summary');if(await utilities.count())await utilities.click();await op.locator('.pwa-status').click();await op.locator('[data-offline-download]').click();await op.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:120000});
  await offline.setOffline(true);
- for(const n of lessons){await op.goto(`${base}/chapter-${n}-review.html`);assert.equal(await op.locator('.exercise-question-help').count(),inventory[n].questions.length);await op.locator('#teacher-exercise [data-review-group-toggle]').click();await op.locator('.exercise-question-help summary').first().click();assert.equal(await op.locator('.exercise-question-help[open]').count(),1);assert.equal(await op.evaluate(()=>localStorage.getItem('jpy5.chapter13.exerciseHelpSentinel')),'offline-preserve');}
+ for(const n of lessons){await op.goto(`${base}/chapter-${n}-review.html`);assert.equal(await op.locator('#teacher-exercise .exercise-question-help').count(),inventory[n].questions.length);await op.locator('#teacher-exercise [data-review-group-toggle]').click();await op.locator('#teacher-exercise .exercise-question-help summary').first().click();assert.equal(await op.locator('#teacher-exercise .exercise-question-help[open]').count(),1);assert.equal(await op.evaluate(()=>localStorage.getItem('jpy5.chapter13.exerciseHelpSentinel')),'offline-preserve');}
  await offline.close();assert.deepEqual(errors,[]);console.log('PASS explicitly downloaded package: all8 review pages and explanations work offline, progress preserved');
  const summary={baseline,auditedResponseUnits:356,panels:Object.fromEntries(lessons.map(n=>[n,inventory[n].questions.length])),viewports:[390,810,1280],themes:['light','dark'],errors,pdfRequests,inventory};await writeFile(resolve(dir,'verification.json'),JSON.stringify(summary,null,2));
 }finally{await ctx.close();await browser.close();await new Promise(r=>server.close(r))}

@@ -69,6 +69,8 @@ function renderCard() {
   $("#vocab-jump").max = deck.length || 1; $("#vocab-jump").value = item ? state.index + 1 : ""; $("#vocab-total").textContent = `/ ${deck.length}`;
   updateStats();
   const card = $("#vocab-card"); card.disabled = !item;
+  let helpHost=document.querySelector("[data-vocabulary-question-help]");if(!helpHost){helpHost=document.createElement("div");helpHost.dataset.vocabularyQuestionHelp="";card.insertAdjacentElement("afterend",helpHost)}
+  helpHost.innerHTML=item?(window.JPY5ExerciseHelp?.renderMemory({key:`vocabulary:${item.id}`,kind:"詞彙表記",direction:state.direction,prompt:frontText(item),source:{kind:"authored",label:"應用程式詞彙記憶練習（參考本課詞彙教材）"}})||""):"";
   $("#vocab-card-speaker").innerHTML = item ? pronunciation.button(item, "vocab-card-speak") : "";
   $("#vocab-card-number").textContent = item ? `${sectionLabel(item)} · ${state.index + 1} / ${deck.length}` : "沒有卡片";
   if (!item) {
@@ -108,5 +110,5 @@ $("#reset-vocabulary").onclick = () => { if(confirm(`清除全部 ${vocabulary.l
 document.querySelectorAll("[data-vocab-section]").forEach(button => button.onclick=()=>{state.section=button.dataset.vocabSection;state.filter="all";resetPosition();renderCard();});
 document.querySelectorAll("[data-vocab-direction]").forEach(button => button.onclick=()=>{state.direction=button.dataset.vocabDirection;flipped=false;renderCard();});
 document.querySelectorAll("[data-vocab-filter]").forEach(button => button.onclick=()=>{state.filter=button.dataset.vocabFilter;resetPosition();renderCard();});
-document.addEventListener("keydown", event => { if(event.target.matches("input,textarea,select"))return; if(event.code==="Space"){event.preventDefault();if(current()){flipped=!flipped;renderCard();}} if(event.key==="ArrowLeft")move(-1); if(event.key==="ArrowRight")move(1); });
+document.addEventListener("keydown", event => { if(event.target.matches("input,textarea,select,summary")||event.target.closest(".exercise-question-help"))return; if(event.code==="Space"){event.preventDefault();if(current()){flipped=!flipped;renderCard();}} if(event.key==="ArrowLeft")move(-1); if(event.key==="ArrowRight")move(1); });
 renderList(); renderCard();

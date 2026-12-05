@@ -37,7 +37,7 @@ window.JPY5ReadingExam = ({state, questions, save, render, prompt, option, thres
         return `<label><input type="radio" name="${question.id}" value="${choice}"${checked}${result ? " disabled" : ""}> ${option(question, question.options[choice])}</label>`;
       }).join("");
       const answer = result ? `<p>正確答案：${option(question, question.options[question.answer])}</p>` : "";
-      return `<article><span>${String(index + 1).padStart(2, "0")}</span><h3>${prompt(question)}</h3><div>${choices}</div>${answer}</article>`;
+      return `<article><span>${String(index + 1).padStart(2, "0")}</span><h3>${prompt(question)}</h3>${window.JPY5ExerciseHelp?.render(`reading:${question.id}`)||""}<div>${choices}</div>${answer}</article>`;
     }).join("");
     const [strong, review] = thresholds;
     const message = result?.score >= strong ? "掌握得很好！"

@@ -74,10 +74,12 @@ function renderCard() {
   $("#vocab-card-speaker").innerHTML = item ? pronunciation.button(item, "vocab-card-speak") : "";
   $("#vocab-card-number").textContent = item ? `${sectionLabel(item)} · ${state.index + 1} / ${deck.length}` : "沒有卡片";
   if (!item) {
+    window.JPY5ExerciseHelp?.mountAfter(card,"");
     $("#vocab-card-front").hidden = false; $("#vocab-card-back").hidden = true;
     $("#vocab-card-front").innerHTML = "<h2>這個分類暫時沒有卡片</h2><span>先完成或標記一些詞彙，再回來重溫。</span>";
     $("#vocab-star").textContent = "☆"; save(); return;
   }
+  window.JPY5ExerciseHelp?.mountAfter(card,window.JPY5ExerciseHelp.renderMemory({key:`vocabulary:${item.id}`,kind:"詞彙表記",direction:state.direction,prompt:frontText(item),source:item.source?{kind:"authored",url:item.source.url,pdfPages:item.source.page?[item.source.page]:[],printedPages:item.source.printedPage?[item.source.printedPage]:[]}:undefined}));
   $("#vocab-card-front").hidden = flipped; $("#vocab-card-back").hidden = !flipped;
   $("#vocab-card-front").innerHTML = `<p>${frontLabel()}</p><h2 lang="ja">${frontText(item)}</h2><span>點擊翻面查看答案</span>`;
   $("#vocab-card-back").innerHTML = `<h2 class="card-retained-prompt" lang="ja">${frontText(item)}</h2><h2 class="card-revealed-answer" lang="ja">${backTitle(item)}</h2>${item.original ? `<span class="vocab-writing">日文表記 · ${item.written}</span>` : ""}<strong>${item.meaning}</strong><span>${item.type}${item.note ? ` · ${item.note}` : ""}</span><small>${sourceLabel(item)}</small>`;
@@ -110,5 +112,5 @@ $("#reset-vocabulary").onclick = () => { if(confirm("清除全部 191 詞的記�
 document.querySelectorAll("[data-vocab-section]").forEach(button => button.onclick=()=>{state.section=button.dataset.vocabSection;state.filter="all";resetPosition();renderCard();});
 document.querySelectorAll("[data-vocab-direction]").forEach(button => button.onclick=()=>{state.direction=button.dataset.vocabDirection;flipped=false;renderCard();});
 document.querySelectorAll("[data-vocab-filter]").forEach(button => button.onclick=()=>{state.filter=button.dataset.vocabFilter;resetPosition();renderCard();});
-document.addEventListener("keydown", event => { if(event.target.closest("input,textarea,select,summary,a"))return; if(event.code==="Space"){event.preventDefault();if(current()){flipped=!flipped;renderCard();}} if(event.key==="ArrowLeft")move(-1); if(event.key==="ArrowRight")move(1); });
+document.addEventListener("keydown", event => { if(event.target.closest("input,textarea,select,button,summary,a,.exercise-question-guidance"))return; if(event.code==="Space"){event.preventDefault();if(current()){flipped=!flipped;renderCard();}} if(event.key==="ArrowLeft")move(-1); if(event.key==="ArrowRight")move(1); });
 renderList(); renderCard();

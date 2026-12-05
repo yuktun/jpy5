@@ -79,6 +79,7 @@ function renderQuestion(){
   document.querySelector("#quiz-progress-bar").style.width=`${(run.index+1)/run.questions.length*100}%`;
   document.querySelector("#question-kind").textContent=challenge?"App 延伸練習 · 無提示情境辨析":"應用程式文法練習 · "+(questionKindLabels[question.kind]||question.kind);
   document.querySelector("#question-prompt").innerHTML=grammarText.prompt(question,challenge?"":pattern.title);
+  window.JPY5ExerciseHelp?.mountAfter(document.querySelector("#question-prompt"),window.JPY5ExerciseHelp.render(`quiz:${question.id}`));
   document.querySelector("#quiz-options").innerHTML=question.options.map((option,index)=>`<button data-answer="${index}" lang="${grammarText.choiceLanguage(question,index)}">${grammarText.choice(question,index)}</button>`).join("");
   document.querySelectorAll("[data-answer]").forEach(button=>button.onclick=()=>choose(Number(button.dataset.answer)));
   document.querySelector("#answer-explanation").textContent="";
