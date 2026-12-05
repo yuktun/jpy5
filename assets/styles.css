@@ -358,3 +358,13 @@ html[data-theme="dark"] .reading-shell{background:linear-gradient(180deg,var(--r
 button.pwa-status{cursor:pointer;font:inherit;min-height:36px}
 .internet-required{font-size:.75rem;font-weight:400;white-space:normal;color:inherit}
 .audio-internet-required{display:block;margin:4px 0 12px}
+
+/* Shared page footer action, independent of learning controls. */
+body > footer .page-share{display:grid;justify-items:center;gap:10px;margin:20px auto 0;max-width:560px;min-width:0;color:var(--ink)}
+body > footer .page-share-button{min-height:44px;padding:10px 22px;border:1px solid var(--line);border-radius:8px;color:var(--button-text);background:var(--button-bg);font:inherit;font-size:.95rem;font-weight:600;line-height:1.5;cursor:pointer;touch-action:manipulation}
+body > footer .page-share-button:focus-visible,body > footer .page-share input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+body > footer .page-share-button:disabled{opacity:.65;cursor:wait}
+body > footer .page-share-status{margin:0;min-height:1.5em;color:var(--muted);font-size:.85rem;line-height:1.5}
+body > footer .page-share-manual{display:grid;gap:7px;width:100%;min-width:0;font-size:.85rem}
+body > footer .page-share-manual[hidden]{display:none}
+body > footer .page-share input{box-sizing:border-box;width:100%;min-width:0;padding:11px;color:var(--ink);background:var(--white);border:1px solid var(--line);border-radius:6px;font-size:16px}
