@@ -70,7 +70,11 @@ try {
       const originalItems = oldGroups.map(group => group.flatMap(list => [...list[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(item => item[0])));
       source = source.replace(/<li data-article-question="(\d+)" data-answer-id="article-answer-\d+">[\s\S]*?<\/li>/g, (_, number) => originalItems[0][Number(number) - 1]);
       source = source.replace(/<li id="article-answer-(\d+)" data-article-answer>[\s\S]*?<\/li>/g, (_, number) => originalItems[1][Number(number) - 1]);
-      assert.equal(source.replace(/\r\n/g, "\n"), original.replace(/\r\n/g, "\n"), `${file}: unrelated content preserved`);
+      // The shared footer release updated these two asset versions on every reader.
+      const expectedSource = original.replace(/\r\n/g, "\n")
+        .replace('href="assets/styles.css?v=31"', 'href="assets/styles.css?v=32"')
+        .replace('src="assets/pwa.js?v=4"', 'src="assets/pwa.js?v=5"');
+      assert.equal(source, expectedSource, `${file}: unrelated content preserved`);
     }
     await page.goto(base + file);
     const expected = historical.has(file) ? await page.evaluate(({ html, file }) => {

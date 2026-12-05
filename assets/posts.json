@@ -1,5 +1,55 @@
 [
   {
+    "slug": "lesson-15-ant-reading",
+    "title": "讀工蟻實驗，追住三個接續詞走",
+    "summary": "跟住「そこで・すると・つまり」讀工蟻課文，再用一個排隊小實驗練習分辨做法、結果同推論。",
+    "category": "溫故知新",
+    "topic": "reading",
+    "lesson": 15,
+    "publishedAt": "2026-12-05",
+    "readingMinutes": 6
+  },
+  {
+    "slug": "lesson-15-compliments",
+    "title": "人哋讚你講得好，點接下一句？",
+    "summary": "用一段發表會後嘅對話，練習讚得具體、自然道謝，同埋用一句謙遜嘅說話將功勞分畀拍檔。",
+    "category": "溫故知新",
+    "topic": "conversation",
+    "lesson": 15,
+    "publishedAt": "2026-12-05",
+    "readingMinutes": 5
+  },
+  {
+    "slug": "lesson-15-not-always",
+    "title": "望落好忙，就一定有搬緊嘢？",
+    "summary": "由工蟻嘅動作學「わけではない」，再比較「全員が来なかった」同「全員が来たわけではない」嘅否定範圍。",
+    "category": "溫故知新",
+    "topic": "grammar",
+    "lesson": 15,
+    "publishedAt": "2026-12-05",
+    "readingMinutes": 5
+  },
+  {
+    "slug": "lesson-15-supporting-roles",
+    "title": "寫四百字意見文，由一個冇人留意嘅配角入手",
+    "summary": "跟住老師嘅意見、理由同總結三步，用一次校園廣播嘅幕後經歷，砌出工蟻課文延伸寫作嘅骨架。",
+    "category": "溫故知新",
+    "topic": "writing",
+    "lesson": 15,
+    "publishedAt": "2026-12-05",
+    "readingMinutes": 7
+  },
+  {
+    "slug": "lesson-15-tabini",
+    "title": "每次行過都記起，用「たびに」講回憶",
+    "summary": "用返學路上嘅回憶分清「とき」同「たびに」，練習由動詞辭書形或名詞接出反覆出現嘅反應。",
+    "category": "溫故知新",
+    "topic": "grammar",
+    "lesson": 15,
+    "publishedAt": "2026-12-05",
+    "readingMinutes": 5
+  },
+  {
     "slug": "foundation-00-checkup",
     "title": "前四年文法自測",
     "summary": "用 14 題檢查助詞、活用及中級Ⅰ常見句型，再跟答案連結溫習最弱的兩個專題。",
