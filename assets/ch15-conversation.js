@@ -1,10 +1,13 @@
 document.addEventListener("DOMContentLoaded", () => {
   const data = window.JPY5_CONVERSATION;
+  const teacher = window.JPY5_L15_DEC05;
   const stage = document.querySelector("#conversation-stage");
   const audio = document.querySelector("#lesson-audio");
   const segmentPlayer = JPY5SegmentPlayer.attach(audio);
   const fresh = () => ({mode:"dialogue", card:0, flipped:false, furigana:true, attempts:0, marks:{}, mistakes:{}, stars:{}, comprehensionAnswers:{}, comprehensionMistakes:{}, drafts:{}});
   let state = {...fresh(), ...JPY5.read("conversation", {})};
+  const requestedMode = new URLSearchParams(location.search).get("mode");
+  if ([...document.querySelectorAll("[data-mode]")].some(b=>b.dataset.mode===requestedMode)) state.mode=requestedMode;
   let current = 0;
   let built = [];
   let orderPool = [];
@@ -63,10 +66,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderDialogue() {
-    stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">課本 3. もう一度聞こう</p><h2>${ruby(data.title)}</h2></div><button class="chip" id="toggle-focus" type="button">隱藏底線句</button></div><div class="dialogue-list">${data.dialogue.map(row => {
+    stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">課本 3. もう一度聞こう</p><h2>${ruby(data.title)}</h2></div><button class="chip" id="toggle-focus" type="button">隱藏底線句</button></div><div id="teacher-dec05-overview">${teacher?.block(teacher.overview,state.furigana)||""}</div><div class="dialogue-list">${data.dialogue.map(row => {
       const [speaker,before,id,after] = row;
       const focus = id ? `<button class="focus-line" data-focus-line="${id}" data-answer-text="${esc(item(id).jp)}" type="button" aria-haspopup="dialog" aria-label="查看底線句解釋">${ruby(item(id).jp)}</button>` : "";
-      return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}</article>`;
+      return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}${teacher?.dialogue(completeDialogueText(row),state.furigana)||""}</article>`;
     }).join("")}</div>`;
     let hidden = false;
     stage.querySelector("#toggle-focus").onclick = e => {
@@ -130,7 +133,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function renderActivityTask(task) {
-    return `<article class="textbook-task-card"><p class="textbook-prompt">${multiline(task.prompt)}</p>${window.JPY5ExerciseHelp?.render(`listening-activity:${task.id}`)||""}<label>你的準備稿<textarea rows="6" data-draft="${task.id}" lang="ja" placeholder="ここに入力してください">${esc(state.drafts?.[task.id]||"")}</textarea></label><button class="secondary-button" type="button" data-reference-toggle="${task.id}" data-closed-label="參考回答例を見る">參考回答例を見る</button><div class="reference-answer" data-reference="${task.id}" hidden><b>${esc(task.modelLabel)}</b><p>${multiline(task.model)}</p></div></article>`;
+    return `<article class="textbook-task-card"><p class="textbook-prompt">${multiline(task.prompt)}</p>${window.JPY5ExerciseHelp?.render(`listening-activity:${task.id}`)||""}${teacher?.activity(task.id,state.furigana)||""}<label>你的準備稿<textarea rows="6" data-draft="${task.id}" lang="ja" placeholder="ここに入力してください">${esc(state.drafts?.[task.id]||"")}</textarea></label><button class="secondary-button" type="button" data-reference-toggle="${task.id}" data-closed-label="參考回答例を見る">參考回答例を見る</button><div class="reference-answer" data-reference="${task.id}" hidden><b>${esc(task.modelLabel)}</b><p>${multiline(task.model)}</p>${teacher?.block(teacher.variants[task.id],state.furigana)||""}</div></article>`;
   }
 
   function renderActivities() {
@@ -139,10 +142,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const entries=data.textbookActivities.filter(entry=>entry.section===section);
       return `<section class="textbook-activity-card"><header><span>課本原題</span><h2>${ruby(section)}</h2></header>${entries.map(entry=>{
         if(entry.kind==="pronunciation")return `<div class="activity-group pronunciation-activity"><p class="textbook-prompt">${ruby(entry.prompt)}</p>${window.JPY5ExerciseHelp?.render(`listening-activity:${entry.id}`)||""}<div class="pronunciation-number-grid">${["①","②","③","④"].map(number=>`<article><strong>${number}</strong><span>課本の絵を見ながら、MP3のとおりに言ってみましょう。</span></article>`).join("")}</div><div class="practice-actions"><button class="listen-button" type="button" data-play-main>▶ 主音訊を再生</button><a class="secondary-button" data-ch15-textbook href="#" target="_blank" rel="noopener">原課本を見る ↗</a></div><small>發音及語調練習不會自動評分。</small></div>`;
-        if(entry.tasks)return `<div class="activity-group"><h3>${ruby(entry.exercise)}</h3><p>${ruby(entry.instruction)}</p>${entry.tasks.map(renderActivityTask).join("")}</div>`;
+        if(entry.tasks)return `<div class="activity-group" id="teacher-dec05-${entry.id}"><h3>${ruby(entry.exercise)}</h3><p>${ruby(entry.instruction)}</p>${teacher?.activity(entry.id,state.furigana)||""}${entry.tasks.map(renderActivityTask).join("")}</div>`;
         return renderActivityTask(entry);
       }).join("")}</section>`;
-    }).join("")}</div>`;
+    }).join("")}</div>${teacher?.exercise(state.furigana)||""}`;
     bindDraftsAndReferences();
     stage.querySelector("[data-play-main]")?.addEventListener("click",()=>{segmentPlayer.full();});
     if(window.JPY5?.sources?.textbook)stage.querySelectorAll("[data-ch15-textbook]").forEach(link=>link.href=window.JPY5.sources.textbook);
@@ -224,4 +227,5 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active",b.dataset.mode===state.mode));
   updateSummary(); render();
+  if (location.hash) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
 });

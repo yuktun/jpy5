@@ -1,0 +1,7 @@
+.l15-dec05-checks article { border-top: 1px solid var(--line); padding: .8rem 0; }
+.l15-dec05-checks h4 { line-height: 2.2; }
+.l15-dec05-checks fieldset { min-width: 0; border: 1px solid var(--line); border-radius: .6rem; }
+.l15-dec05-checks label { display: flex; gap: .7rem; padding: .6rem 0; line-height: 2; }
+.l15-dec05-checks input { flex: 0 0 auto; width: 1.2rem; height: 1.2rem; }
+.l15-dec05-note, .l15-dec05-answer { min-width: 0; }
+#teacher-dec05, #teacher-dec05-overview, #teacher-dec05-checks, [id^="teacher-dec05-practice"] { scroll-margin-top: 9rem; }

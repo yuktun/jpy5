@@ -10,6 +10,7 @@ const allowed=new Set([...context.self.JPY5_OFFLINE_MANIFEST.assets,'sw.js','ass
 allowed.add("assets/audio/lesson14-quiz2-dictation.mp3");
 allowed.add("assets/worksheets/lesson14-quiz2-26a.pdf");
 allowed.add("assets/worksheets/lesson15-reading-teacher-20261128.pdf");
+allowed.add("assets/worksheets/lesson15-conversation-teacher-20261205.pdf");
 for(const directory of ['assets/audio/reading','assets/audio/listening']) {
   for(const entry of await readdir(directory,{withFileTypes:true})) {
     if(entry.isFile() && entry.name.endsWith('.mp3')) allowed.add(`${directory}/${entry.name}`);
