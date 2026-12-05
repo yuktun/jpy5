@@ -1,0 +1,49 @@
+/* Independent, native disclosure controls for the teacher worksheet prompts. */
+#teacher-exercise .exercise-source-page {
+  display: block;
+  margin: .55rem 0 .35rem;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+#teacher-exercise .exercise-source-page a { text-underline-offset: .2em; }
+#teacher-exercise .exercise-question-help {
+  margin: .4rem 0 .85rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--white);
+  color: var(--ink);
+  min-width: 0;
+  font-size: .95rem;
+  font-weight: 400;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#teacher-exercise .exercise-question-help > summary {
+  display: list-item;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .6rem .85rem;
+  border-radius: .6rem;
+  background: var(--sage);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 700;
+  line-height: 1.6;
+  list-style-position: inside;
+  touch-action: manipulation;
+}
+#teacher-exercise .exercise-question-help > summary:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+#teacher-exercise .exercise-question-help > div {
+  padding: .25rem .9rem .6rem;
+  line-height: 1.8;
+}
+#teacher-exercise .exercise-question-help p { margin: .65rem 0; }
+#teacher-exercise .exercise-question-help strong { color: var(--ink); }

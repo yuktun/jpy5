@@ -54,7 +54,8 @@ try {
       const shell = page.locator("#teacher-exercise");
       assert.equal(await shell.count(), 1, `${label}: missing teacher exercise`);
       assert.equal(await page.locator('.review-path > a[href="#teacher-exercise"]').count(), 1);
-      assert.equal(await page.locator(".review-path > a").count(), 7);
+      // Lesson14 includes the existing Quiz② shortcut introduced before this feature.
+      assert.equal(await page.locator(".review-path > a").count(), lesson === 14 ? 8 : 7);
       assert.equal(await shell.locator("details.teacher-exercise").count(), 3);
       assert.equal(await shell.locator("details.teacher-exercise").first().getAttribute("open"), null);
       assert.equal(await shell.locator("details.teacher-exercise[open]").count(), 0);
