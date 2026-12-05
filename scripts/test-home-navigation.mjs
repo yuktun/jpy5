@@ -255,6 +255,19 @@ try {
       assert.match(await card.locator(".post-meta").innerText(), new RegExp(post.category));
     }
   }
+  async function assertSampledCards(target, candidates = sortedPosts) {
+    const eligible = [...candidates].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug, "en")).slice(0, 15);
+    const hrefs = await links(target.locator(".post-card a"));
+    assert.equal(hrefs.length, Math.min(3, eligible.length));
+    assert.equal(new Set(hrefs).size, hrefs.length, "homepage selections are distinct");
+    const selected = hrefs.map(href => {
+      const post = eligible.find(candidate => readerPath(candidate) === href);
+      assert(post, `homepage selection belongs to newest 15: ${href}`);
+      return post;
+    });
+    await assertCards(target, selected);
+    return hrefs;
+  }
   async function assertReader(target, post) {
     assert.equal(await target.locator("h1").innerText(), post.title);
     assert.equal(await target.locator('meta[name="description"]').getAttribute("content"), post.summary);
@@ -337,7 +350,8 @@ try {
   for (const file of ["index.html", "articles.html"]) {
     await goto(page, file);
     await page.locator("[data-posts-ready]").waitFor();
-    await assertCards(page, file === "index.html" ? sortedPosts.slice(0, 3) : sortedPosts);
+    if (file === "index.html") await assertSampledCards(page);
+    else await assertCards(page, sortedPosts);
   }
   await archiveFilters(page);
   for (const post of posts) {
@@ -356,12 +370,67 @@ try {
   const artificialOrder = [...artificialPosts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug, "en"));
   const fixturePosts = route => route.fulfill({ json: artificialPosts });
   await page.route("**/assets/posts.json", fixturePosts);
-  for (const [file, expected] of [["index.html", artificialOrder.slice(0, 3)], ["articles.html", artificialOrder]]) {
+  for (const file of ["index.html", "articles.html"]) {
     await goto(page, file);
     await page.locator("[data-posts-ready]").waitFor();
-    await assertCards(page, expected);
+    if (file === "index.html") await assertSampledCards(page, artificialPosts);
+    else await assertCards(page, artificialOrder);
   }
   await page.unroute("**/assets/posts.json", fixturePosts);
+  const sampleFixture = Array.from({ length: 17 }, (_, index) => ({
+    ...firstPost, slug: `fixture-${String(index).padStart(2, "0")}`,
+    publishedAt: index < 14 ? "2026-11-20" : index < 16 ? "2026-11-19" : "2026-11-18",
+    updatedAt: "2026-12-05"
+  }));
+  const samples = [];
+  for (const randomValue of [0, 0.999999]) {
+    const sampling = await isolatedContext();
+    await sampling.addInitScript(value => { Math.random = () => value; }, randomValue);
+    await sampling.route("**/assets/posts.json", route => route.fulfill({ json: [...sampleFixture].reverse() }));
+    const samplingPage = await sampling.newPage();
+    await goto(samplingPage, "index.html");
+    await samplingPage.locator("[data-posts-ready]").waitFor();
+    const sampled = await assertSampledCards(samplingPage, sampleFixture);
+    samples.push(sampled);
+    if (randomValue > 0) assert.equal(sampled[0], readerPath(sampleFixture[14]), "15th eligible post can be selected");
+    assert(!sampled.includes(readerPath(sampleFixture[15])), "slug tie-break excludes the 16th post");
+    assert(!sampled.includes(readerPath(sampleFixture[16])), "updatedAt cannot promote an older publication");
+    await samplingPage.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+    assert.deepEqual(await links(samplingPage.locator(".post-card a")), sampled, "pageshow preserves this document's selection");
+    await sampling.close();
+  }
+  assert.notDeepEqual(samples[0], samples[1], "controlled random streams can select different cards");
+  for (const count of [1, 2, 3]) {
+    const smallFixture = route => route.fulfill({ json: sampleFixture.slice(0, count) });
+    await page.route("**/assets/posts.json", smallFixture);
+    await goto(page, "index.html");
+    await page.locator("[data-posts-ready]").waitFor();
+    await assertSampledCards(page, sampleFixture.slice(0, count));
+    await page.unroute("**/assets/posts.json", smallFixture);
+  }
+  let releaseHomeMetadata;
+  const homeMetadata = new Promise(resolve => { releaseHomeMetadata = resolve; });
+  const delayedHome = async route => { await homeMetadata; await route.fulfill({ json: sampleFixture }); };
+  await page.route("**/assets/posts.json", delayedHome);
+  await goto(page, "index.html");
+  const fallbackLinks = page.locator(".post-card a");
+  const fallbackHrefs = await links(fallbackLinks);
+  await fallbackLinks.first().focus();
+  const homeResponse = page.waitForResponse(response => response.url().endsWith("/assets/posts.json"));
+  releaseHomeMetadata();
+  await (await homeResponse).finished();
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator("[data-posts-ready]").count(), 0, "metadata waits for focused fallback cards");
+  assert(await fallbackLinks.first().evaluate(node => node === document.activeElement));
+  assert.deepEqual(await links(fallbackLinks), fallbackHrefs);
+  await fallbackLinks.nth(1).focus();
+  assert.equal(await page.locator("[data-posts-ready]").count(), 0, "moving within the list keeps fallback cards");
+  await page.locator(".site-header .brand").focus();
+  await page.locator("[data-posts-ready]").waitFor();
+  await assertSampledCards(page, sampleFixture);
+  assert(await page.locator(".site-header .brand").evaluate(node => node === document.activeElement), "pending render preserves focus outside the list");
+  await page.unroute("**/assets/posts.json", delayedHome);
+  console.log("PASS newest-15 random sampling, deterministic boundary/tie-break, small collections, stable pageshow and delayed keyboard focus");
   const optionalFixture = route => route.fulfill({ json: [
     { ...firstPost, slug: "fixture-legacy", title: "Dictogloss ABC", topic: undefined, lesson: undefined },
     { ...firstPost, slug: "fixture-invalid", topic: ["grammar"], lesson: "13" },
@@ -399,12 +468,16 @@ try {
   await page.unroute("**/assets/posts.json", delayedFixture);
   console.log("PASS archive topic/lesson/search AND filters, IME, keyboard, live refresh, and optional metadata recovery");
   for (const bad of [
+    [],
     [...posts, { ...firstPost, slug: "../unsafe" }],
     [...posts, { ...firstPost, slug: "bad-date", publishedAt: "2026-02-30" }],
     [...posts, firstPost]
   ]) {
     const invalidPosts = route => route.fulfill({ json: bad });
     await page.route("**/assets/posts.json", invalidPosts);
+    await goto(page, "index.html");
+    await assertCards(page, sortedPosts.slice(0, 3));
+    assert.equal(await page.locator("[data-posts-ready]").count(), 0);
     await goto(page, "articles.html");
     await assertCards(page, sortedPosts);
     assert.equal(await page.locator("[data-posts-ready]").count(), 0);
@@ -623,7 +696,7 @@ try {
   assert.equal(await freshHome.locator("[data-home-lesson-picker] select").inputValue(), String(classLesson));
   assert.deepEqual(await links(freshHome.locator(".home-module-nav a")), classLinks);
   await freshHome.locator("[data-posts-ready]").waitFor();
-  await assertCards(freshHome, sortedPosts.slice(0, 3));
+  await assertSampledCards(freshHome);
   const freshArchive = await offline.newPage();
   await goto(freshArchive, "articles.html");
   await freshArchive.locator("[data-posts-ready]").waitFor();

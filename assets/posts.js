@@ -147,11 +147,31 @@
       if (new Set(posts.map(post => post.slug)).size !== posts.length) return;
       posts.sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug, "en"));
       const latest = list.dataset.posts === "latest";
-      const focusedHref = list.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
-      list.replaceChildren(...(latest ? posts.slice(0, 3) : posts).map(post => card(post, latest ? "h3" : "h2")));
-      refreshArchive();
-      if (focusedHref) Array.from(list.querySelectorAll("a")).find(link => link.getAttribute("href") === focusedHref)?.focus();
-      list.dataset.postsReady = "";
+      const selected = latest ? posts.slice(0, 15) : posts;
+      if (latest) {
+        for (let index = 0; index < Math.min(3, selected.length); index++) {
+          const randomIndex = index + Math.floor(Math.random() * (selected.length - index));
+          [selected[index], selected[randomIndex]] = [selected[randomIndex], selected[index]];
+        }
+        selected.length = Math.min(3, selected.length);
+      }
+      const render = () => {
+        const focusedHref = list.contains(document.activeElement) ? document.activeElement.getAttribute("href") : null;
+        list.replaceChildren(...selected.map(post => card(post, latest ? "h3" : "h2")));
+        refreshArchive();
+        if (focusedHref) Array.from(list.querySelectorAll("a")).find(link => link.getAttribute("href") === focusedHref)?.focus();
+        list.dataset.postsReady = "";
+      };
+      if (latest && list.contains(document.activeElement)) {
+        let pending = true;
+        const afterFocusLeaves = () => queueMicrotask(() => {
+          if (!pending || list.contains(document.activeElement)) return;
+          pending = false;
+          list.removeEventListener("focusout", afterFocusLeaves);
+          render();
+        });
+        list.addEventListener("focusout", afterFocusLeaves);
+      } else render();
     })
     .catch(() => {});
 })();
