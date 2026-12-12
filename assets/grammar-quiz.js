@@ -79,7 +79,7 @@ function renderQuestion(){
   document.querySelector("#quiz-progress-bar").style.width=`${(run.index+1)/run.questions.length*100}%`;
   document.querySelector("#question-kind").textContent=challenge?"App 延伸練習 · 無提示情境辨析":"應用程式文法練習 · "+(questionKindLabels[question.kind]||question.kind);
   document.querySelector("#question-prompt").innerHTML=grammarText.prompt(question,challenge?"":pattern.title);
-  window.JPY5ExerciseHelp?.mountAfter(document.querySelector("#question-prompt"),window.JPY5ExerciseHelp.render(`quiz:${question.id}`));
+  window.JPY5ExerciseHelp?.mountAfter(document.querySelector("#question-prompt"),settings.mode === "exam" || (challenge && !run.answered) ? "" : window.JPY5ExerciseHelp.render(`quiz:${question.id}`));
   document.querySelector("#quiz-options").innerHTML=question.options.map((option,index)=>`<button data-answer="${index}" lang="${grammarText.choiceLanguage(question,index)}">${grammarText.choice(question,index)}</button>`).join("");
   document.querySelectorAll("[data-answer]").forEach(button=>button.onclick=()=>choose(Number(button.dataset.answer)));
   document.querySelector("#answer-explanation").textContent="";
@@ -105,6 +105,7 @@ function choose(answer){
 
 function showAnswer(){
   const question=run.questions[run.index],selected=run.answers[question.id],pattern=patterns.find(item=>item.id===question.pattern),challenge=isChallenge();
+  if (challenge) window.JPY5ExerciseHelp?.mountAfter(document.querySelector("#question-prompt"),window.JPY5ExerciseHelp.render(`quiz:${question.id}`));
   document.querySelectorAll("[data-answer]").forEach((button,index)=>{
     button.disabled=true;
     button.classList.toggle("correct",index===question.answer);
@@ -139,7 +140,7 @@ async function finish(){const completedRun=run;const saved=await quizProgress.co
   document.querySelector("#retry-wrong").onclick=()=>start(allQuestions.filter(question=>wrong.includes(question.id)));
   document.querySelector("#result-details").innerHTML=results.map(result=>{
     const question=allQuestions.find(item=>item.id===result.questionId)||result.question,pattern=patterns.find(item=>item.id===question.pattern);
-    return `<details class="result-item"><summary>${result.correct?"✓":"✕"} ${grammarText.prompt(question,pattern?.title||"")}</summary><p>你的答案：${grammarText.answer(question,result.selected)}</p><p>正確答案：${grammarText.answer(question,question.answer)}</p><p>${grammarRuby.escape(question.explanation)}</p></details>`;
+    return `<details class="result-item"><summary>${result.correct?"✓":"✕"} ${grammarText.prompt(question,pattern?.title||"")}</summary><p>你的答案：${grammarText.answer(question,result.selected)}</p><p>正確答案：${grammarText.answer(question,question.answer)}</p><p>${grammarRuby.escape(question.explanation)}</p>${completedRun.mode==="exam" ? window.JPY5ExerciseHelp?.render(`quiz:${question.id}`) || "" : ""}</details>`;
   }).join("");
 });if(saved)refreshResume();return saved;}
 

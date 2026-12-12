@@ -69,12 +69,13 @@
   sheet.setAttribute('aria-labelledby', `${prefix}-toc-title`);
   sheet.innerHTML = `<div class="ch14-toc-head"><h2 id="${prefix}-toc-title">文法目錄</h2><button type="button" class="ch14-toc-close" aria-label="關閉文法目錄">×</button></div><nav class="ch14-toc-list" aria-label="文法句型"></nav>`;
   const list = sheet.querySelector('nav');
+  const numbers = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
   const links = patterns.map((pattern, index) => {
     const link = document.createElement('a');
     link.href = `#${headings[index].id}`;
     const number = document.createElement('span');
     number.className = 'ch14-toc-number';
-    number.textContent = String(index + 1).padStart(2, '0');
+    number.textContent = numbers[index] || String(index + 1);
     const title = document.createElement('span');
     title.lang = 'ja';
     title.textContent = pattern.title;
@@ -92,6 +93,39 @@
     list.append(link);
     return link;
   });
+  const desktopLinks = [];
+  const desktopContents = document.querySelector('.book-notes-sections');
+  if (desktopContents) {
+    const sidebar = document.createElement('nav');
+    sidebar.className = 'book-notes-index';
+    sidebar.setAttribute('aria-label', '文法目錄');
+    const title = document.createElement('h2');
+    title.textContent = '句型目錄';
+    sidebar.append(title);
+    for (const grid of groups) {
+      const group = document.createElement('div');
+      const heading = document.createElement('a');
+      heading.className = 'book-notes-index-group';
+      heading.href = `#${grid.closest('.grammar-section').id}`;
+      heading.lang = 'ja';
+      heading.textContent = grid.dataset.group;
+      group.append(heading);
+      for (const card of cards.filter(card => card.parentElement === grid)) {
+        const index = cards.indexOf(card);
+        const link = links[index].cloneNode(true);
+        link.className = 'book-notes-index-link';
+        link.querySelector('.ch14-toc-current').remove();
+        link.addEventListener('click', event => {
+          if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          headings[index].focus({ preventScroll: true });
+        });
+        desktopLinks[index] = link;
+        group.append(link);
+      }
+      sidebar.append(group);
+    }
+    desktopContents.before(sidebar);
+  }
   document.body.append(trigger, sheet);
   let savedY = 0;
   function scrollInstantly(top) {
@@ -109,14 +143,16 @@
     return bottom;
   }
   function updateCurrent() {
-    const threshold = topClearance() + 24;
+    const threshold = topClearance() + 30;
     let current = 0;
     headings.forEach((heading, index) => { if (heading.getBoundingClientRect().top <= threshold) current = index; });
     if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) current = headings.length - 1;
-    links.forEach((link, index) => {
-      if (index === current) link.setAttribute('aria-current', 'location');
-      else link.removeAttribute('aria-current');
-    });
+    for (const entries of [links, desktopLinks]) {
+      entries.forEach((link, index) => {
+        if (index === current) link.setAttribute('aria-current', 'location');
+        else link.removeAttribute('aria-current');
+      });
+    }
   }
   function closeSheet(restoreFocus = true) {
     if (!sheet.open) return;
@@ -148,11 +184,13 @@
   mobile.addEventListener('change', () => { if (!mobile.matches) closeSheet(false); });
   let queued = false;
   function queueCurrent() {
-    if (queued || sheet.open || !mobile.matches) return;
+    if (queued || sheet.open) return;
     queued = true;
     requestAnimationFrame(() => { queued = false; updateCurrent(); });
   }
   addEventListener('scroll', queueCurrent, { passive: true });
   addEventListener('resize', queueCurrent);
   updateCurrent();
+  const fragment = headings.find(heading => `#${heading.id}` === location.hash);
+  if (fragment) requestAnimationFrame(() => fragment.scrollIntoView({ block: 'start', behavior: 'instant' }));
 })();

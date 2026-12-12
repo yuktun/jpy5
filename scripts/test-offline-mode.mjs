@@ -191,6 +191,32 @@ async function seed(page) {
 async function retained(page) {
   assert.deepEqual(await page.evaluate(async () => [localStorage.getItem("jpy5.chapter13.offlineTest"), localStorage.getItem("jpy5.chapter20.quiz.activeRun"), localStorage.getItem("unrelated"), await (await (await caches.open("other-app-cache")).match("/other-app/keep")).text(), await (await (await caches.open("jpy5-precache-abcd1234")).match("/other-app/keep")).text()]), ["keep-progress", "keep-draft", "keep-other-data", "keep", "keep-legacy-other-scope"]);
 }
+async function checkOfflineReader(page) {
+  const classUpdate = page.getByRole("region", { name: "課堂更新" });
+  assert.equal(await classUpdate.locator("time").getAttribute("datetime"), "2026-12-12");
+  assert.deepEqual((await classUpdate.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")), [
+    "第 15 課・文法③ ～に関する／に関して", "第 2 頁"
+  ]);
+  await page.locator('.home-module-nav a[data-module="reading"]').click();
+  const passage = page.locator("#reading-stage");
+  const paragraph = passage.locator(".unified-reading-paragraph").first();
+  await paragraph.locator("[data-peek-paragraph]").click();
+  assert.match(await paragraph.locator(".reader-translation:visible").innerText(), /工蟻/);
+  await paragraph.locator("[data-peek-notes]").click();
+  assert(await paragraph.locator(".teacher-addition-body:visible").first().innerText());
+  await page.locator('[data-reader-view="practice"]').click();
+  const practice = page.locator("#reading-practice-stage");
+  await practice.getByRole("radio", { name: "兩成", exact: true }).check();
+  await practice.getByRole("button", { name: "確定答案" }).click();
+  assert.match(await practice.locator(".reader-quiz-feedback").innerText(), /答對/);
+  await page.locator('[data-reader-view="original"]').click();
+  await passage.locator("[data-reader-translation]").click();
+  assert.equal(await passage.locator(".reader-translation:visible").count(), 6);
+  const article = await page.goto(`${base}article-lesson-15-ant-reading.html`);
+  assert.equal(article.status(), 200);
+  assert.match(await page.locator("h1").innerText(), /讀工蟻實驗/);
+  console.log("PASS offline class update, Lesson 15 passage, translation and notes, practice scoring, and related article");
+}
 try {
   let page = await launch();
   page.on("pageerror", error => errors.push(error.message));
@@ -213,6 +239,17 @@ try {
       if (!baselineWorker) assert.equal(status.transfer.reused, release.assets.length - 1);
       console.log(JSON.stringify({ worker: benchmarkRef || "incremental", run, latency: benchmarkDelay, ...metrics }));
     }
+  } else if (process.env.JPY5_OFFLINE_READER_ONLY === "1") {
+    await open(page);
+    await page.locator("[data-offline-download]").click();
+    await ready(page);
+    await context.close();
+    page = await launch();
+    await setOffline(true);
+    await page.goto(base);
+    await ready(page);
+    await checkOfflineReader(page);
+    assert.deepEqual(errors, [], "unexpected browser script errors");
   } else {
   await seed(page);
   await open(page);
@@ -238,7 +275,7 @@ try {
   await worker.evaluate(() => { Cache.prototype.put = self.testOriginalPut; delete self.testOriginalPut; });
   delay = true;
   await page.locator("[data-offline-download]").click();
-  await waitState(page, () => document.querySelector("progress").value > 2);
+  await waitState(page, () => document.querySelector('progress[aria-label="離線更新進度"]').value > 2);
   assert.equal((await getStatus(page)).ready, false, "progress is not readiness");
   // A second tab must join the same download and can cancel it safely.
   const second = await context.newPage(); await second.goto(base);
@@ -248,7 +285,7 @@ try {
   await second.close();
   assert.equal((await getStatus(page)).ready, false);
   await page.locator("[data-offline-download]").click();
-  await waitState(page, () => document.querySelector("progress").value > 2);
+  await waitState(page, () => document.querySelector('progress[aria-label="離線更新進度"]').value > 2);
   await setOffline(true);
   await waitState(page, () => document.querySelector(".pwa-status")?.dataset.state === "error");
   assert.equal((await getStatus(page)).ready, false);
@@ -264,13 +301,16 @@ try {
   await context.close();
   page = await launch(); await setOffline(true);
   await page.goto(base); await ready(page);
+  await checkOfflineReader(page);
   for (const file of pages) {
     const response = await page.goto(`${base}${file}?offline-test=1`);
     assert.equal(response.status(), 200, file);
+    assert(await page.locator('link[href^="assets/study-design.css"]').evaluate(link => Boolean(link.sheet)), `${file} must load the shared design offline`);
     await revealOfflineButton(page);
     await page.waitForSelector(".pwa-status");
   }
   await page.goto(`${base}chapter-20-vocabulary.html`);
+  await page.locator('.book-card-foot a[href="#teacher-adverbs"]').click();
   await page.locator("#teacher-adverbs [data-answer-toggle]").first().click();
   await page.goto(`${base}chapter-13-quiz.html`);
   assert(await page.locator("main").innerText());
@@ -441,7 +481,7 @@ try {
     }));
   });
   assert.deepEqual(Object.fromEntries(cachedBodies), release.hashes, "active offline package must match every target hash and exclude removed resources");
-  await verifiedTab.goto(`${base}chapter-20-vocabulary.html`);
+  await verifiedTab.goto(`${base}chapter-20-vocabulary.html#teacher-adverbs`);
   await verifiedTab.locator("#teacher-adverbs [data-answer-toggle]").first().click();
   await retained(verifiedTab);
   await verifiedTab.close();
@@ -453,7 +493,10 @@ try {
   await badge(page, true);
   await setOffline(true);
   await page.locator("[data-offline-remove]").click();
-  await waitState(page, () => document.querySelector(".pwa-status")?.dataset.state === "online");
+  await waitState(page, async () =>
+    document.querySelector(".pwa-status")?.dataset.state === "online"
+    && !(await caches.keys()).some(key => key.includes("package-"))
+  );
   assert.equal((await getStatus(page)).ready, false);
   await badge(page, false);
   await retained(page);

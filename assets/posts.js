@@ -63,7 +63,13 @@
     const topicGroup = controls.querySelector("[data-archive-topics]");
     const lessonSelect = controls.querySelector("[data-archive-lesson]");
     const status = controls.querySelector("[data-archive-status]");
+    const filterDetails = controls.querySelector(".archive-filters");
+    const filterSelection = controls.querySelector("[data-archive-selection]");
     const empty = document.querySelector("[data-archive-empty]");
+    const compact = window.matchMedia("(max-width: 700px)");
+    const fitFilters = () => { filterDetails.open = !compact.matches; };
+    fitFilters();
+    compact.addEventListener("change", fitFilters);
     let selectedTopic = "all";
     let composing = false;
     let query = "";
@@ -82,6 +88,10 @@
         button.setAttribute("aria-pressed", String(button.dataset.topic === selectedTopic));
       }
       status.textContent = `顯示 ${count} / ${rows.length} 篇文章 · 最新在前`;
+      const filters = [];
+      if (lessonSelect.value !== "all") filters.push(lessonLabel(lessonSelect.value));
+      if (selectedTopic !== "all") filters.push(topics[selectedTopic]);
+      filterSelection.textContent = filters.join("・");
       empty.hidden = count !== 0;
     }
 

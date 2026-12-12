@@ -17,6 +17,16 @@ let protectedReads=0;
 await context.route('https://**/*',route=>{if(route.request().url().includes('jpy5TeacherNotes'))protectedReads++;return route.abort();});
 page.on('pageerror',error=>errors.push(error.message));
 const cdp=await context.newCDPSession(page);
+const settings = page.locator('#book-card-settings');
+async function chooseSetting(selector, keyboard=false) {
+ await page.locator('[data-card-settings]').click();
+ assert(await settings.isVisible());
+ const control= settings.locator(selector);
+ if(keyboard)await control.press('Space');else await control.click();
+ await page.keyboard.press('Escape');
+ assert(await settings.isHidden());
+ assert(await page.locator('[data-card-settings]').evaluate(node=>node===document.activeElement));
+}
 async function accessibleCard(){
  const {root}=await cdp.send('DOM.getDocument');
  const {nodeId}=await cdp.send('DOM.querySelector',{nodeId:root.nodeId,selector:'#flashcard'});
@@ -52,7 +62,7 @@ try{
  let cards=0;
  for(let lesson=13;lesson<=20;lesson++){
   await page.goto(`${base}chapter-${lesson}-flashcards.html`);
-  await page.locator('[data-direction="zh"]').click();
+  await chooseSetting('[data-direction="zh"]');
   for(const deck of ['summary','examples']){
    await page.locator(`[data-deck="${deck}"]`).click();
    const total=await page.evaluate(()=>activeDeck().length);
@@ -61,12 +71,12 @@ try{
     await page.locator('#next-card').evaluate(button=>button.click());cards++;
    }
    await flipCheck();
-   await page.locator('[data-direction="jp"]').click();
+   await chooseSetting('[data-direction="jp"]');
    const card=await page.evaluate(()=>activeDeck()[currentIndex()]);
    const prompt=await page.locator('#card-front h2').evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll('rt').forEach(rt=>rt.remove());return copy.textContent;});
    assert.equal(prompt,card.jp,'Japanese question was preserved');
    assert((await page.locator('#card-kicker').textContent()).includes(card.label));
-   await page.locator('[data-direction="zh"]').click();
+   await chooseSetting('[data-direction="zh"]');
   }
  }
  // Seed existing progress without changing its shape or clearing other modules.
@@ -82,15 +92,16 @@ try{
  assert.equal(await page.evaluate(()=>localStorage.getItem('jpy5.chapter14.flashcards')),saved,'Flip changed progress');
  for(const selector of ['#next-card','#prev-card','#shuffle-toggle','[data-filter="wrong"]','[data-filter="starred"]','[data-filter="all"]']){
   await page.locator('#flashcard').click();
-  await page.locator(selector).focus();await page.keyboard.press('Space');
+  if(selector.startsWith('[data-filter')||selector==='#shuffle-toggle')await chooseSetting(selector,true);
+  else await page.locator(selector).press('Space');
   await frontCheck(true);
  }
  await page.locator('#flashcard').click();await page.reload();await frontCheck(true);
- await page.locator('#flashcard').click();await page.locator('[data-filter="right"]').click();
+ await page.locator('#flashcard').click();await chooseSetting('[data-filter="right"]');
  assert.equal(await page.locator('#flashcard').isDisabled(),true);
  assert.equal(await page.locator('#card-front').isVisible(),true,'Empty filtered message is visible after a flipped card');
  assert.equal(await page.locator('#card-back').innerHTML(),'');
- await page.locator('[data-filter="all"]').click();await frontCheck();
+ await chooseSetting('[data-filter="all"]');await frontCheck();
  await page.locator('#flashcard').tap();assert.equal(await page.locator('#card-back').isVisible(),true);
  await page.locator('#flashcard').tap();await frontCheck();
  assert.equal(await page.evaluate(()=>localStorage.getItem('jpy5.chapter14.quiz.sentinel')),'keep');
@@ -102,18 +113,28 @@ try{
   await page.goto(base+(module==='hub'?'chapter-14.html':`chapter-14-${module}.html`));
   assert.equal(await page.locator('main').count(),1);
   assert.equal(await page.locator('iframe').count(),0,'No nested protected frames');
-  if(module!=='hub'){
+  if(module==='reading'){
+   const reader = page.locator('.reader-lesson');
+   await reader.locator('summary').waitFor();
+   assert.equal(await reader.count(),1);
+   assert.match(await reader.locator('summary').innerText(),/第 14 課/);
+   assert.equal(await page.locator('.lesson-quick-switcher,.module-lesson-switcher,.reading-controls .lesson-pills').count(),0);
+  }else if(module!=='hub'){
    await page.locator('.lesson-quick-switcher').waitFor();
    assert.equal(await page.locator('.lesson-quick-switcher').count(),1);
    assert.equal(await page.locator('.module-lesson-switcher,.reading-controls .lesson-pills').count(),0);
-   assert.equal(await page.locator('.lesson-select').inputValue(),'14');
+   const picker=page.locator('.book-lesson-picker');
+   assert.match(await picker.locator('summary').innerText(),/第 14 課/);
    if(['flashcards','quiz','history'].includes(module)){
-    assert.equal(await page.locator('.lesson-select option').count(),8);
+    assert.equal(await picker.locator('nav a[href$="-'+module+'.html"]').count(),8);
     if(module==='flashcards'){
-     await page.locator('[data-direction="zh"]').click();await frontCheck();
+     await chooseSetting('[data-direction="zh"]');await frontCheck();
     }
-    await Promise.all([page.waitForURL(`**/chapter-20-${module}.html`),page.locator('.lesson-select').selectOption('20')]);
-    await Promise.all([page.waitForURL(`**/chapter-14-${module}.html`),page.locator('.lesson-select').selectOption('14')]);
+    for(const lesson of [20,14]){
+     await picker.locator('summary').click();
+     await picker.locator(`a[href="chapter-${lesson}-${module}.html"]`).click();
+     await page.waitForURL(`**/chapter-${lesson}-${module}.html`);
+    }
    }
   }else assert.equal(await page.locator('.tool-grid .tool-card').count(),5);
   for(const theme of ['light','dark']){

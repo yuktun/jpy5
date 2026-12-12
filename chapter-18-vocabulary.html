@@ -12,54 +12,92 @@
   <script src="assets/ch18-common.js?v=10" defer></script>
   <script src="assets/ch18-vocabulary-data.js?v=11" defer></script>
   <script src="assets/pronunciation.js?v=1" defer></script>
-  <script src="assets/ch18-vocabulary.js?v=20261205help" defer></script>
+  <script src="assets/ch18-vocabulary.js?v=book1" defer></script>
     <link rel="manifest" href="manifest.webmanifest">
+    <script src="assets/site-utilities.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/analytics.js" defer></script>
-      <script src="assets/lesson-quick-switcher.js?v=4" defer></script>
+      <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
     <script src="assets/teacher-supplements.js?v=1" defer></script>
-  </head>
+    <link rel="stylesheet" href="assets/study-design.css?v=1">
+  <link rel="stylesheet" href="assets/book-workbooks.css?v=1">
+  <script src="assets/book-workbooks.js?v=1" defer></script>
+</head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="index.html"><span class="brand-mark">五</span><span>日本語 <b>Year 5</b></span></a><nav class="site-nav" aria-label="網站導覽"><a href="index.html">首頁</a><a href="index.html#lessons">課程</a><a href="articles.html">文章</a></nav>
-    <div class="header-actions"><a class="back-link" href="chapter-18.html">← 第 18 課</a><label class="theme-control">主題<select data-theme-select aria-label="頁面主題"><option value="auto">自動</option><option value="light">光亮</option><option value="dark">深色</option></select></label></div>
-  </header>
-  <main class="study-shell">
-    <section class="compact-hero vocab-hero">
-      <p class="kicker">LESSON 18 · COMPLETE VOCABULARY</p>
-      <h1>完整詞彙</h1>
-      <p>第 18 課全 108 詞：文法・練習 18 詞、話す・聞く 28 詞、読む・書く 62 詞。可分類學習、雙向翻卡及針對性重溫。</p>
-      <div class="vocab-summary"><span><strong>108</strong> 全部詞彙</span><span><strong id="vocab-right-count">0</strong> 答對</span><span><strong id="vocab-wrong-count">0</strong> 答錯</span><span><strong id="vocab-star-count">0</strong> 收藏</span></div>
-      <a class="adverb-jump" href="#teacher-adverbs">老師副詞 · 例句・語感・練習 ↓</a>
-    </section>
+  <header class="site-header book-study-header">
+  <div class="book-study-top">
+    <a class="book-course-link" href="index.html#lessons">← 課程</a>
+    <details class="book-lesson-picker">
+      <summary><span>第 18 課</span><span class="book-current-title" lang="ja">鉛筆削り（あるいは幸運としての渡辺昇①）</span></summary>
+      <nav class="book-lesson-menu" aria-label="切換課次">
+        <a class="book-hub-link" href="chapter-18.html">本課總覽</a>
+        <a href="chapter-13-vocabulary.html" data-lesson-target="13">第 13 課<span lang="ja">ゲッキョク株式会社</span></a>
+        <a href="chapter-14-vocabulary.html" data-lesson-target="14">第 14 課<span lang="ja">海外で日本のテレビアニメが受けるわけ</span></a>
+        <a href="chapter-15-vocabulary.html" data-lesson-target="15">第 15 課<span lang="ja">働かない「働きアリ」</span></a>
+        <a href="chapter-16-vocabulary.html" data-lesson-target="16">第 16 課<span lang="ja">2万5千人の個人情報が流出 ― MNK社のカード会員</span></a>
+        <a href="chapter-17-vocabulary.html" data-lesson-target="17">第 17 課<span lang="ja">暦</span></a>
+        <a href="chapter-18-vocabulary.html" data-lesson-target="18" aria-current="page">第 18 課<span lang="ja">鉛筆削り（あるいは幸運としての渡辺昇①）</span></a>
+        <a href="chapter-19-vocabulary.html" data-lesson-target="19">第 19 課<span lang="ja">ロボットコンテスト―ものづくりは人づくり―</span></a>
+        <a href="chapter-20-vocabulary.html" data-lesson-target="20">第 20 課<span lang="ja">尺八で日本文化を理解</span></a>
+      </nav>
+    </details>
+    <details class="book-display" hidden>
+      <summary aria-label="字體大小">Aa</summary>
+      <div class="book-display-panel" role="group" aria-label="學習頁文字大小">
+        <p>文字大小</p>
+        <div>
+          <button type="button" data-study-size="small" aria-pressed="false">較小</button>
+          <button type="button" data-study-size="normal" aria-pressed="true">標準</button>
+          <button type="button" data-study-size="large" aria-pressed="false">較大</button>
+        </div>
+      </div>
+    </details>
+    <details class="site-utilities">
+      <summary>工具</summary>
+      <div class="site-utility-panel">
+        <nav class="site-nav" aria-label="網站導覽"><a href="index.html">首頁</a><a href="index.html#lessons">課程</a><a href="articles.html">文章</a></nav>
+        <label class="theme-control">主題<select data-theme-select aria-label="頁面主題"><option value="auto">自動</option><option value="light">光亮</option><option value="dark">深色</option></select></label>
+        <div data-offline-slot></div>
+        <a class="site-account-link" href="index.html#account">進度同步</a>
+      </div>
+    </details>
+  </div>
+  <nav class="lesson-quick-switcher" aria-label="第 18 課學習導覽">
+    <div class="lesson-quick-sections"><a href="chapter-18-vocabulary.html" class="active" aria-current="page">生字</a><a href="chapter-18-notes.html">文法</a><a href="chapter-18-reading.html">閱讀</a><a href="chapter-18-textbook.html">聽力</a><a href="chapter-18-review.html">練習</a></div>
+  </nav>
+</header>
+  <main class="book-workbook book-vocabulary">
+    <header class="book-workbook-heading"><h1>生字</h1><div class="book-workbook-actions"><button class="book-workbook-button" type="button" data-vocab-list-toggle aria-expanded="false" aria-controls="book-vocab-list">詞表與搜尋</button><button class="book-workbook-button" type="button" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings">設定</button></div></header>
 
-    <nav class="lesson-pills module-lesson-switcher" aria-label="課次"><a href="chapter-13-vocabulary.html">第13課</a><a href="chapter-14-vocabulary.html">第14課</a><a href="chapter-15-vocabulary.html">第15課</a><a href="chapter-16-vocabulary.html">第16課</a><a href="chapter-17-vocabulary.html">第17課</a><a class="active" aria-current="page" href="chapter-18-vocabulary.html">第18課</a></nav>
-    <section class="vocab-complete-layout">
+    <section class="vocab-complete-layout" aria-label="生字學習">
       <div class="vocab-card-column">
-        <div class="section-heading"><div><p class="kicker">FLASHCARDS</p><h2>詞彙記憶卡</h2></div><span id="vocab-progress"></span></div>
-        <div class="vocab-section-tabs" aria-label="記憶卡詞彙分類">
-          <button data-vocab-section="all">全部 108</button><button data-vocab-section="grammar">文法 18</button><button data-vocab-section="speaking">會話 28</button><button data-vocab-section="reading">閱讀 62</button>
-        </div>
-        <div class="vocab-mode-controls" aria-label="記憶卡設定">
-          <div class="segmented"><button data-vocab-direction="normal" aria-label="假名到漢字或英文原寫"><span class="direction-full">假名 → 漢字・原寫</span><span class="direction-short">假名 → 漢字</span></button><button data-vocab-direction="reverse" aria-label="Reverse：漢字或英文原寫到假名"><span class="direction-full">Reverse · 漢字・原寫 → 假名</span><span class="direction-short">Reverse → 假名</span></button></div>
-          <button class="chip" id="vocab-shuffle" type="button">循序模式</button>
-        </div>
-        <div class="filter-row vocab-review-filters" aria-label="重溫分類"><button data-vocab-filter="all">全部</button><button data-vocab-filter="wrong">答錯</button><button data-vocab-filter="right">答對</button><button data-vocab-filter="starred">收藏</button></div>
-        <div class="vocab-card-wrap"><button class="vocab-card" id="vocab-card" type="button"><span id="vocab-card-number"></span><div id="vocab-card-front"></div><div id="vocab-card-back" hidden></div><small>點擊或按 Space 翻面</small></button><span id="vocab-card-speaker"></span></div>
-        <div class="jump-row"><label for="vocab-jump">跳至</label><input id="vocab-jump" type="number" min="1" inputmode="numeric"><span id="vocab-total"></span></div>
-        <div class="card-actions compact"><button id="vocab-prev" aria-label="上一個">←</button><button class="danger" id="vocab-wrong" aria-label="標記答錯">×</button><button id="vocab-star" aria-label="收藏">☆</button><button class="success" id="vocab-right" aria-label="標記答對">✓</button><button id="vocab-next" aria-label="下一個">→</button></div>
-        <button class="text-button" id="reset-vocabulary" type="button">清除詞彙進度</button>
+        <div class="vocab-card-wrap"><button class="vocab-card" id="vocab-card" type="button" aria-label="翻面" aria-expanded="false"><span id="vocab-card-number"></span><div id="vocab-card-front"></div><div id="vocab-card-back" hidden></div><small id="vocab-flip-hint">點擊或按 Space 翻面</small></button><span id="vocab-card-speaker"></span></div>
+        <div class="card-actions compact"><button id="vocab-prev" aria-label="上一張"><span aria-hidden="true">←</span><small aria-hidden="true">上一張</small></button><button class="danger" id="vocab-wrong" aria-label="答錯"><span aria-hidden="true">✕</span><small aria-hidden="true">答錯</small></button><button id="vocab-star" aria-label="收藏" aria-pressed="false"><span aria-hidden="true">☆</span><small aria-hidden="true">收藏</small></button><button class="success" id="vocab-right" aria-label="答對"><span aria-hidden="true">✓</span><small aria-hidden="true">答對</small></button><button id="vocab-next" aria-label="下一張"><span aria-hidden="true">→</span><small aria-hidden="true">下一張</small></button></div>
+        <div class="book-card-foot"><span id="vocab-progress"></span><a class="adverb-jump" href="#teacher-adverbs">老師副詞</a><a href="#vocab-sources">詞表來源</a></div>
       </div>
-
-      <div class="vocab-list-column">
-        <div class="section-heading"><div><p class="kicker">WORD LIST</p><h2>108 詞詞彙表</h2></div><span id="vocab-count"></span></div>
-        <div class="vocab-list-tools"><select id="list-section" aria-label="詞彙表分類"><option value="all">全部分類</option><option value="grammar">文法・練習</option><option value="speaking">話す・聞く</option><option value="reading">読む・書く</option></select><input class="search-input" id="vocab-search" type="search" placeholder="搜尋假名、漢字、外語原寫或中文意思"></div>
+      <section class="vocab-list-column" id="book-vocab-list" aria-label="詞表與搜尋" hidden><div class="book-word-list-heading"><h2>詞彙表</h2><span id="vocab-count" role="status"></span></div>
+        <div class="vocab-list-tools"><select id="list-section" aria-label="詞彙表分類"><option value="all">全部分類</option><option value="grammar">文法・練習</option><option value="speaking">話す・聞く</option><option value="reading">読む・書く</option></select><input class="search-input" id="vocab-search" type="search" aria-label="搜尋詞彙" placeholder="假名、漢字、原寫或中文"></div>
         <div class="vocab-list" id="vocab-list"></div>
-      </div>
+      </section>
     </section>
-    <aside class="source-note"><div><p class="kicker">SOURCE AUDIT NOTE</p><h2>來源核對與延伸學習</h2><p>完整保留學校PDF的108項、原次序、表記及分類；來源印「-」的漢字欄維持「-」。PDF換行已整理；異常分類原樣保留，活用與語境補充明確標示延伸學習。</p></div><a href="LESSON18_SOURCE_AUDIT.md">查看逐項審核說明</a></aside>
+    <dialog id="book-card-settings" class="book-card-settings" aria-labelledby="book-settings-title">
+  <div class="book-card-settings-head"><h2 id="book-settings-title">生字記憶卡設定</h2><form method="dialog"><button class="book-workbook-button" type="submit" autofocus>完成</button></form></div>
+  <fieldset class="book-setting-field"><legend>詞彙分類</legend><div class="vocab-section-tabs" aria-label="記憶卡詞彙分類">
+          <button data-vocab-section="all">全部 108</button><button data-vocab-section="grammar">文法 18</button><button data-vocab-section="speaking">會話 28</button><button data-vocab-section="reading">閱讀 62</button>
+        </div></fieldset>
+  <fieldset class="book-setting-field"><legend>翻卡方向與次序</legend><div class="vocab-mode-controls" aria-label="記憶卡設定">
+          <div class="segmented"><button data-vocab-direction="normal" aria-label="假名到漢字或英文原寫"><span class="direction-full">假名 → 漢字・原寫</span><span class="direction-short">假名 → 漢字</span></button><button data-vocab-direction="reverse" aria-label="漢字或外語原寫到假名"><span class="direction-full">漢字・原寫 → 假名</span><span class="direction-short">漢字 → 假名</span></button></div>
+          <button class="chip" id="vocab-shuffle" type="button">循序模式</button>
+        </div></fieldset>
+  <fieldset class="book-setting-field"><legend>重溫範圍</legend><div class="filter-row vocab-review-filters" aria-label="重溫分類"><button data-vocab-filter="all">全部</button><button data-vocab-filter="wrong">答錯</button><button data-vocab-filter="right">答對</button><button data-vocab-filter="starred">收藏</button></div></fieldset>
+  <fieldset class="book-setting-field"><legend>卡片編號</legend><div class="jump-row"><label for="vocab-jump">跳至</label><input id="vocab-jump" type="number" min="1" inputmode="numeric"><span id="vocab-total"></span></div></fieldset>
+  <div class="vocab-summary"><span><strong>108</strong> 全部詞彙</span><span><strong id="vocab-right-count">0</strong> 答對</span><span><strong id="vocab-wrong-count">0</strong> 答錯</span><span><strong id="vocab-star-count">0</strong> 收藏</span></div>
+  <button class="text-button" id="reset-vocabulary" type="button">清除詞彙進度</button>
+</dialog>
+    <section id="vocab-sources" class="book-vocab-sources" hidden><p>第 18 課全 108 詞：文法・練習 18 詞、話す・聞く 28 詞、読む・書く 62 詞。可分類學習、雙向翻卡及針對性重溫。</p><aside class="source-note"><div><h2>來源核對與延伸學習</h2><p>完整保留學校PDF的108項、原次序、表記及分類；來源印「-」的漢字欄維持「-」。PDF換行已整理；異常分類原樣保留，活用與語境補充明確標示延伸學習。</p></div><a href="LESSON18_SOURCE_AUDIT.md">查看逐項審核說明</a></aside>
+    </section>
     <!-- BEGIN SHARED ADVERB NOTES -->
-    <section class="teacher-supplement adverb-notes" id="teacher-adverbs" aria-labelledby="teacher-adverbs-title" data-source-page="6">
+    <section class="teacher-supplement adverb-notes" id="teacher-adverbs" data-book-vocab-supplement aria-labelledby="teacher-adverbs-title" data-source-page="6" hidden>
       <header class="teacher-supplement-header"><div><span class="teacher-label">老師補充 · 第 18 課</span><h2 id="teacher-adverbs-title" lang="ja">変化を表す副詞</h2><p>變化可以是程度加深、完全改變、緩慢持續，或眼前迅速發生。</p><a class="adverb-source" href="https://drive.google.com/file/d/1h2t9BYb8IYg4wTvl3_mn2MgaBPwlZDGL/view#page=6" target="_blank" rel="noopener">老師原講義 · PDF 第 6 頁 ↗</a></div></header>
       <p class="teacher-source-note">老師例句與練習按原講義整理。中文翻譯、語感及參考答案為學習補充，非老師原文或官方解答；不計入詞彙數目或學習進度。</p>
       <nav class="adverb-lesson-nav" aria-label="各課副詞補充"><a href="chapter-13-vocabulary.html#teacher-adverbs">第 13 課</a><a href="chapter-14-vocabulary.html#teacher-adverbs">第 14 課</a><a href="chapter-15-vocabulary.html#teacher-adverbs">第 15 課</a><a href="chapter-16-vocabulary.html#teacher-adverbs">第 16 課</a><a href="chapter-17-vocabulary.html#teacher-adverbs">第 17 課</a><a href="chapter-18-vocabulary.html#teacher-adverbs" aria-current="page">第 18 課</a><a href="chapter-19-vocabulary.html#teacher-adverbs">第 19 課</a><a href="chapter-20-vocabulary.html#teacher-adverbs">第 20 課</a></nav>

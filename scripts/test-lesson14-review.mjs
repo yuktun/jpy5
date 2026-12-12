@@ -7,15 +7,15 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {chromium} from 'playwright';
 const root=process.cwd(),source=await readFile('chapter-14-review.html','utf8');
-const original=execFileSync('git',['show','8a4a519af833679e37d334a9aa20a7b86be7d27c:chapter-14-review.html'],{encoding:'utf8'});
+const original=execFileSync('git',['show','bf4065a8282094c214c90579234b7a4f5df6837c:chapter-14-review.html'],{encoding:'utf8'});
 const section=html=>html.match(/<section class="teacher-review-shell"[\s\S]*?<\/section>/)?.[0]
   .replace(/\r\n/g,'\n').replace('<details class="teacher-exercise" open>','<details class="teacher-exercise">');
-const withoutAddedHelp=html=>html
-  .replace(/<p class="teacher-word-help-hint" data-exercise-help>[^<]*<\/p>/g,'')
-  .replace(/<button type="button" class="teacher-word-inline" lang="zh-Hant" data-exercise-help[^>]*>[^<]*<\/button>/g,'')
-  .replace(/<button type="button" class="teacher-word-inline" lang="ja"[^>]*>([\s\S]*?)<\/button>/g,'$1');
+const withoutRedesign=html=>html
+  .replace('<h2 id="teacher-exercise-title">老師練習</h2>','<h2 id="teacher-exercise-title">老師 Exercise</h2>')
+  .replace(/<p class="book-worksheet-lead">[^<]+<\/p>/,'')
+  .replace(/<details class="book-worksheet-info"><summary>來源與作答說明<\/summary>([\s\S]*?)<\/details>/,'$1');
 const hash=value=>createHash('sha256').update(value).digest('hex');
-assert.equal(hash(withoutAddedHelp(section(source))),hash(section(original)),'The new explanations must preserve worksheet wording, ruby, existing definitions, answers and source markup');
+assert.equal(hash(withoutRedesign(section(source))),hash(section(original)),'The redesign must preserve worksheet wording, ruby, existing explanations, answers and source markup');
 assert.doesNotMatch(source,/data-teacher-section|teacher-access\.mjs/);
 const server=createServer(async(req,res)=>{
  const file=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
@@ -35,7 +35,8 @@ try{
   assert.equal(await shell.getAttribute('class'),'teacher-review-shell');assert.equal(await shell.locator('.teacher-supplement-header').count(),1);
   assert.equal(await shell.locator('.teacher-word-bank button').count(),33);assert.equal(await shell.locator('.teacher-word-bank').first().locator('button').count(),6);assert.equal(await shell.locator('[data-answer-toggle]').count(),13);
   await page.waitForFunction(()=>document.querySelector('#teacher-exercise a .internet-required'));
-  assert.equal((await shell.locator('a[href*="drive.google.com"]').textContent()).split('需網絡').length-1,1);
+  const sourceLink = shell.locator('.book-worksheet-info a[href*="drive.google.com"]');
+  assert.equal((await sourceLink.textContent()).split('需網絡').length-1,1);
   assert.equal(await page.locator('[data-teacher-login],[data-teacher-section]').count(),0);
   await shell.locator('[data-review-group-toggle]').click();
   const button=shell.locator('.teacher-word-bank button').first();await button.hover();await help.waitFor({state:'visible'});

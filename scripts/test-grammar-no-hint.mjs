@@ -43,7 +43,7 @@ for(const lesson of [18,19,20]){
   const html=await readFile(resolve(root,`chapter-${lesson}-quiz.html`),"utf8");
   assert.match(html,/data-mode="challenge"/);
   assert.match(html,/App 延伸練習/);
-  assert.match(html,/assets\/grammar-quiz\.js\?v=3\b/);
+  assert.match(html,/assets\/grammar-quiz\.js\?v=book1\b/);
 }
 
 const shared=await readFile(resolve(root,"assets/grammar-quiz.js"),"utf8");

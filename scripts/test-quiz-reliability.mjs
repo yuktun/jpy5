@@ -91,6 +91,7 @@ try{
   await offlinePage.goto(base+'/chapter-20-quiz.html');
   await offlinePage.waitForFunction(()=>Boolean(navigator.serviceWorker.controller),{timeout:30000});
   // The package is deliberately opt-in; service-worker control alone is not a download.
+  await offlinePage.locator('.book-study-header .site-utilities > summary').click();
   await offlinePage.locator('.pwa-status').click();
   await offlinePage.locator('[data-offline-download]').click();
   await offlinePage.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',{timeout:60000});

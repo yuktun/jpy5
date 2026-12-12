@@ -3,7 +3,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const teacher = window.JPY5_TEACHER;
   const stage = document.querySelector("#conversation-stage");
   const audio = document.querySelector("#lesson-audio");
-  const segmentPlayer = JPY5SegmentPlayer.attach(audio);
+  const study = JPY5ListeningStudy.attach(audio, stage);
+  const segmentPlayer = study.player;
   const fresh = () => ({mode:"dialogue", card:0, flipped:false, furigana:true, attempts:0, marks:{}, mistakes:{}, stars:{}, comprehensionAnswers:{}, comprehensionMistakes:{}, textbookDrafts:{}, shadowIndex:0, shadowing:false, shadowHide:false});
   let state = {...fresh(), ...JPY5.read("conversation", {})};
   let current = 0;
@@ -64,7 +65,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function setMode(mode) {
     state.mode = mode; state.flipped = false; current = 0; built = []; orderPool = []; save();
-    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     render();
   }
   const listenButton = (id, label="重聽原句") => `<button class="listen-button" data-listen="${id}" type="button">▶ ${label}</button>`;
@@ -90,7 +90,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const shadowRow=data.dialogue[state.shadowIndex % data.dialogue.length];
     const shadowFocusId=shadowRow.find(value=>typeof value==="number");
     const shadowPanel=state.shadowing?`<article class="shadowing-panel"><div class="shadowing-head"><div><span>SHADOWING · ${state.shadowIndex+1}/${data.dialogue.length}</span><b>${ruby(shadowRow[0])}</b></div><button class="text-button" data-shadow-close type="button">關閉</button></div><p class="shadowing-line ${state.shadowHide?'is-hidden':''}" lang="ja">${state.shadowHide?'文字已隱藏':ruby(dialogueText(shadowRow))}</p><div class="shadowing-actions"><button type="button" data-shadow-nav="prev">← 上一句</button>${shadowFocusId?listenButton(shadowFocusId,"播放這句"):`<button class="listen-button" data-shadow-full type="button">▶ 播放完整音訊</button>`}<button type="button" data-shadow-hide>${state.shadowHide?'顯示文字':'隱藏文字'}</button><button type="button" data-shadow-nav="next">下一句 →</button></div>${shadowFocusId?'':'<small>這一句沒有獨立時間標記，可播放完整音訊配合練習。</small>'}</article>`:"";
-    stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">完整會話</p><h2>${ruby(data.title)}</h2></div><div class="heading-actions"><button class="chip" data-shadow-start type="button">🎧 シャドーイング</button><button class="chip" id="toggle-focus" type="button">隱藏底線句</button></div></div>${shadowPanel}<div class="dialogue-list">${data.dialogue.map(row => {
+    stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">完整會話</p><h2>${ruby(data.title)}</h2></div><div class="heading-actions"><button class="chip" data-shadow-start type="button">跟讀練習</button><button class="chip" id="toggle-focus" type="button">隱藏底線句</button></div></div>${shadowPanel}<div class="dialogue-list">${data.dialogue.map(row => {
       const [speaker,before,id,after] = row;
       const focus = id ? `<button class="focus-line" data-focus-line="${id}" data-answer-text="${esc(item(id).jp)}" type="button" aria-haspopup="dialog" aria-label="查看底線句解釋：${esc(item(id).jp)}">${ruby(item(id).jp)}</button>` : "";
       return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}${teacher ? teacher.conversation.filter(note=>dialogueText(row).includes(note.match)).map(note=>teacher.block(note,state.furigana)).join("") : ""}</article>`;
@@ -202,6 +202,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function render() {
     const renderers = {dialogue:renderDialogue,translation:renderTranslation,comprehension:renderComprehension,activities:renderActivities,focus:renderFocus,cards:renderCards,choice:renderChoice,order:renderOrder,cloze:renderCloze,dictation:renderDictation,mistakes:renderMistakes};
     (renderers[state.mode] || renderDialogue)();
+    study.rendered(state.mode, data.translation);
     if (state.mode === "comprehension") JPY5ListeningPartTwo.prepare(stage);
     stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));
     stage.querySelectorAll("[data-listen]").forEach(b => b.onclick = () => play(b.dataset.listen));
@@ -229,9 +230,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.mode === "cards" && e.code === "Space") { e.preventDefault(); state.flipped=!state.flipped; save(); render(); }
     if (state.mode === "cards" && ["ArrowLeft","ArrowRight"].includes(e.key)) { state.card=(state.card+(e.key==="ArrowRight"?1:data.items.length-1))%data.items.length; state.flipped=false; save(); render(); }
   });
-  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active",b.dataset.mode===state.mode));
-  const teacherMode=new URLSearchParams(location.search).get("mode");
-  if(["dialogue","activities"].includes(teacherMode))state.mode=teacherMode;
+  state.mode = study.initialMode(state.mode);
   updateSummary(); render();
-  if(teacherMode)document.querySelectorAll("[data-mode]").forEach(button=>button.classList.toggle("active",button.dataset.mode===state.mode));
 });

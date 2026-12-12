@@ -3,24 +3,25 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#829D34">
+    <meta name="theme-color" content="#F8F7F3">
     <title>日本語 Year 5</title>
     <link rel="icon" href="assets/app-icon.png">
     <link rel="apple-touch-icon" href="assets/app-icon.png">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="stylesheet" href="assets/styles.css?v=32">
     <link rel="stylesheet" href="assets/site-navigation.css?v=3">
-    <link rel="stylesheet" href="assets/editorial.css?v=1">
+    <link rel="stylesheet" href="assets/editorial.css?v=2">
     <script src="assets/common.js?v=5" defer></script>
     <script src="assets/learning-guide.js?v=2" defer></script>
     <script src="assets/install-app.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/site-utilities.js?v=2" defer></script>
-    <script src="assets/lesson-quick-switcher.js?v=6" defer></script>
-    <script src="assets/posts.js?v=2" defer></script>
+    <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
+    <script src="assets/posts.js?v=3" defer></script>
     <script src="assets/analytics.js" defer></script>
-  </head>
-  <body>
+    <link rel="stylesheet" href="assets/study-design.css?v=1">
+</head>
+  <body class="book-editorial book-home">
     <header class="site-header">
       <a class="brand" href="index.html" aria-label="日本語 Year 5 首頁">
         <span class="brand-mark" aria-hidden="true">五</span>
@@ -46,43 +47,56 @@
       </details>
     </header>
     <main class="home-page">
-      <h1>日語學習中心</h1>
+      <h1 class="book-sr-only">日語學習中心</h1>
       <div class="study-entry">
-        <section class="resume-card" aria-labelledby="last-visit-heading">
-          <h2 id="last-visit-heading" data-last-visit-heading>從第 15 課開始</h2>
-          <p data-last-visit-description>跟隨課堂進度，也可選擇其他課次。</p>
-          <a class="resume-link" href="chapter-15.html" data-last-visit-link><span>開始學習</span><span aria-hidden="true">→</span></a>
-        </section>
         <section class="activity-picker" data-home-lesson-picker aria-labelledby="activity-heading">
           <div class="activity-picker-head">
-            <h2 id="activity-heading">選擇學習活動</h2>
-            <div class="activity-picker-selection">
-              <span class="home-lesson-hint" data-home-lesson-hint>課堂進度・第 15 課</span>
-              <select class="lesson-select" aria-label="選擇課次" autocomplete="off" disabled>
-                <option value="13">第 13 課</option>
-                <option value="14">第 14 課</option>
-                <option value="15" selected>第 15 課</option>
-                <option value="16">第 16 課</option>
-                <option value="17">第 17 課</option>
-                <option value="18">第 18 課</option>
-                <option value="19">第 19 課</option>
-                <option value="20">第 20 課</option>
-              </select>
-            </div>
+            <select class="lesson-select" aria-label="選擇課次" autocomplete="off" disabled>
+              <option value="13" data-title="ゲッキョク株式会社">第 13 課</option>
+              <option value="14" data-title="海外で日本のテレビアニメが受けるわけ">第 14 課</option>
+              <option value="15" data-title="働かない「働きアリ」" selected>第 15 課</option>
+              <option value="16" data-title="2万5千人の個人情報が流出 ― MNK社のカード会員">第 16 課</option>
+              <option value="17" data-title="暦">第 17 課</option>
+              <option value="18" data-title="鉛筆削り（あるいは幸運としての渡辺昇①）">第 18 課</option>
+              <option value="19" data-title="ロボットコンテスト―ものづくりは人づくり―">第 19 課</option>
+              <option value="20" data-title="尺八で日本文化を理解">第 20 課</option>
+            </select>
+            <a class="activity-hub-link" href="chapter-15.html" aria-label="開啟第 15 課學習中心" data-selected-hub>本課總覽 <span aria-hidden="true">→</span></a>
           </div>
+          <h2 id="activity-heading" lang="ja" data-home-lesson-title>働かない「働きアリ」</h2>
           <nav class="home-module-nav" aria-label="第 15 課學習活動">
-            <a href="chapter-15-vocabulary.html" data-module="vocabulary"><span class="activity-icon" aria-hidden="true" lang="ja">語</span>詞彙</a>
-            <a href="chapter-15-notes.html" data-module="notes"><span class="activity-icon" aria-hidden="true" lang="ja">文</span>文法</a>
-            <a href="chapter-15-reading.html" data-module="reading"><span class="activity-icon" aria-hidden="true" lang="ja">読</span>閱讀</a>
-            <a href="chapter-15-textbook.html" data-module="textbook"><span class="activity-icon" aria-hidden="true" lang="ja">聴</span>聆聽</a>
-            <a href="chapter-15-review.html" data-module="review"><span class="activity-icon" aria-hidden="true" lang="ja">復</span>複習</a>
-            <a href="chapter-15-flashcards.html" data-module="flashcards"><span class="activity-icon" aria-hidden="true" lang="ja">札</span>文法記憶卡</a>
-            <a href="chapter-15-quiz.html" data-module="quiz"><span class="activity-icon" aria-hidden="true" lang="ja">試</span>文法測驗</a>
-            <a href="chapter-15-history.html" data-module="history"><span class="activity-icon" aria-hidden="true" lang="ja">録</span>測驗紀錄</a>
+            <a href="chapter-15-vocabulary.html" data-module="vocabulary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v12H4z M7 4h14v12 M8 11h8 M8 15h5"/></svg>生字<span class="home-module-arrow" aria-hidden="true">→</span></a>
+            <a href="chapter-15-notes.html" data-module="notes"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v16H5z M8 8h8 M8 12h8 M8 16h5"/></svg>文法<span class="home-module-arrow" aria-hidden="true">→</span></a>
+            <a href="chapter-15-reading.html" data-module="reading"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h6a3 3 0 0 1 3 3v12a4 4 0 0 0-3-2H3z M21 5h-6a3 3 0 0 0-3 3v12a4 4 0 0 1 3-2h6z"/></svg>閱讀<span class="home-module-arrow" aria-hidden="true">→</span></a>
+            <a href="chapter-15-textbook.html" data-module="textbook"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-3a8 8 0 0 1 16 0v3 M4 12h3v7H5a1 1 0 0 1-1-1z M20 12h-3v7h2a1 1 0 0 0 1-1z"/></svg>聽力<span class="home-module-arrow" aria-hidden="true">→</span></a>
+            <a href="chapter-15-review.html" data-module="review"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15-1 5 5-1L20 8l-4-4z M13 7l4 4 M13 20h7"/></svg>練習<span class="home-module-arrow" aria-hidden="true">→</span></a>
           </nav>
-          <a class="activity-hub-link" href="chapter-15.html" aria-label="開啟第 15 課學習中心" data-selected-hub>查看選定課次 <span aria-hidden="true">→</span></a>
+        </section>
+        <section class="resume-card" data-home-resume aria-labelledby="last-visit-heading" hidden>
+          <a class="resume-link" href="chapter-15.html" data-last-visit-link>
+            <span>繼續上次開啟的頁面</span>
+            <strong id="last-visit-heading" data-last-visit-heading></strong>
+            <span class="resume-arrow" aria-hidden="true">→</span>
+          </a>
         </section>
       </div>
+      <section class="class-update" aria-labelledby="class-update-heading">
+        <header class="class-update-header">
+          <h2 id="class-update-heading"><span aria-hidden="true">📢</span> 課堂更新</h2>
+          <time datetime="2026-12-12">12 Dec 2026</time>
+        </header>
+        <dl class="class-update-details">
+          <div>
+            <dt>課堂進度</dt>
+            <dd>第 15 課・文法③ <span lang="ja">～に関する／に関して</span></dd>
+          </div>
+          <div>
+            <dt>宿題</dt>
+            <!-- When no homework is assigned, use 本週沒有功課 here. -->
+            <dd>第 2 頁</dd>
+          </div>
+        </dl>
+      </section>
 
       <section class="home-section" aria-labelledby="latest-heading">
         <div class="home-section-heading">

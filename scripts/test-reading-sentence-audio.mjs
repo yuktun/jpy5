@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseReadingActivity, openReadingDisplay, showReadingTranslation, showReadingWorkspace} from './reading-reader-test-helpers.mjs';
 // Uses the existing original recording locally; never adds audio to the site.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -22,7 +23,7 @@ for (const paragraph of data.paragraphs) {
     if(i) assert(s.start>sentences[i-1].end);
   });
 }
-const bytes=await readFile(resolve(process.env.JPY5_READING_AUDIO_DIR || 'tmp/reading-audio','13.mp3'));
+const bytes=await readFile(process.env.JPY5_READING_AUDIO_DIR ? resolve(process.env.JPY5_READING_AUDIO_DIR,'13.mp3') : resolve(timing.src));
 await mkdir('tmp/sentence-pilot',{recursive:true});
 const server=createServer(async(req,res)=>{
   try {
@@ -56,9 +57,9 @@ async function stopped(){await page.waitForFunction(()=>document.querySelector('
 const baseText=locator=>locator.evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll('rt,rp').forEach(n=>n.remove());return copy.textContent});
 try {
   await page.goto(`http://127.0.0.1:${server.address().port}/chapter-13-reading.html`,{waitUntil:'domcontentloaded'});
-  await page.locator('[data-reading-mode="translation"]').click();
+  await showReadingTranslation(page);
   assert.equal(await sentence('1-1').count(),1);
-  assert.equal(await page.locator('.translation-list article').count(),5);
+  assert.equal(await page.locator('.unified-reading-paragraph').count(),5);
   assert.equal(await page.locator('[data-reading-sentence]').count(),21);
   for(const p of data.paragraphs) assert.equal(await baseText(page.locator(`[data-reading-paragraph="${p.id}"] .translation-original`)),p.jp);
   const rubyBefore=await page.locator('.translation-original ruby').allTextContents();
@@ -94,30 +95,37 @@ try {
   assert.equal(await sentence('1-1').getAttribute('aria-pressed'),'false');
   await sentence('5-2').click(); await playing(238.12);
   assert.equal(await page.locator('[data-reading-play="2"]').getAttribute('aria-pressed'),'false');
-  await page.locator('[data-reading-mode="original"]').click(); await stopped();
-  assert.equal(await page.locator('[data-reading-sentence]').count(),0);
+  await page.locator('[data-peek-paragraph="5"]').click();
+  assert.equal(await audio.evaluate(a=>a.paused),false,'Translation keeps the selected sentence playing');
+  await page.locator('[data-dock-play]').click(); await stopped();
+  assert.equal(await page.locator('[data-reading-sentence]').count(),21);
   await page.locator('[data-reading-play="1"]').click(); await playing(79.94);
   await page.locator('[data-reading-play="1"]').click(); await stopped();
-  await page.locator('[data-reading-mode="translation"]').click();
+  await showReadingTranslation(page);
   assert.deepEqual(await page.locator('.translation-original ruby').allTextContents(),rubyBefore);
   await sentence('1-1').focus(); await page.keyboard.press('Enter'); await playing(79.94);
   await sentence('2-1').focus(); await page.keyboard.press('Space'); await playing(121.72);
   const size=()=>page.locator('.translation-original').first().evaluate(el=>getComputedStyle(el).fontSize);
-  const initial=await size(); await page.locator('#font-up').click(); await stopped();
+  const initial=await size(); await openReadingDisplay(page); await page.locator('#font-up').click();
+  assert.equal(await audio.evaluate(a=>a.paused),false,'Text resizing keeps playback');
+  await page.locator('[data-reader-display]').click();
   assert.notEqual(await size(),initial);
   await page.locator('#furigana-toggle').click();
   await sentence('1-1').click(); await playing(79.94);
-  await page.locator('[data-reading-mode="vocab"]').click(); await stopped();
+  await chooseReadingActivity(page,'vocab');
+  assert.equal(await audio.evaluate(a=>a.paused),false,'Opening the practice pane keeps playback');
+  await page.locator('[data-dock-play]').click(); await stopped();
   await page.locator('#reading-vocab-card').click();
   assert.equal(await page.locator('.reading-card-answer').count(),1);
   await page.locator('[data-vocab-nav="next"]').click();
   assert.match(await page.locator('#reading-vocab-card > span').innerText(),/^2\s*\//);
-  await page.locator('[data-reading-mode="translation"]').click();
-  assert.equal(await page.locator('.translation-original rt').count(),0);
+  await showReadingTranslation(page);
+  assert.equal(await page.locator('.translation-original rt:visible').count(),0);
   assert.equal(await page.locator('[data-reading-sentence]').count(),21);
   await page.locator('#furigana-toggle').click();
   for(const width of [320,390,768,1440]) {
     await page.setViewportSize({width,height:900});
+    await showReadingWorkspace(page,'original');
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}`);
     assert.equal(await sentence('1-1').evaluate(el=>getComputedStyle(el).display),'inline');
     if(width===390) assert(await sentence('1-4').evaluate(el=>el.getClientRects().length>1),'long sentence must flow across multiple lines');
@@ -141,7 +149,7 @@ try {
   await page.unroute('**/'+timing.src);
   await page.route('**/'+timing.src,route=>route.abort());
   await page.goto(`http://127.0.0.1:${server.address().port}/chapter-13-reading.html`,{waitUntil:'domcontentloaded'});
-  await page.locator('[data-reading-mode="translation"]').click(); await sentence('1-1').click();
+  await showReadingTranslation(page); await sentence('1-1').click();
   await page.waitForFunction(()=>document.querySelector('[data-reading-sentence="1-1"]').title.includes('重試'));
   assert.equal(await baseText(sentence('1-1')),clips[0].text);
   assert.equal(await sentence('1-1').getAttribute('aria-pressed'),'false');

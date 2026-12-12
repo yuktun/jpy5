@@ -70,10 +70,15 @@ try {
       const originalItems = oldGroups.map(group => group.flatMap(list => [...list[0].matchAll(/<li>([\s\S]*?)<\/li>/g)].map(item => item[0])));
       source = source.replace(/<li data-article-question="(\d+)" data-answer-id="article-answer-\d+">[\s\S]*?<\/li>/g, (_, number) => originalItems[0][Number(number) - 1]);
       source = source.replace(/<li id="article-answer-(\d+)" data-article-answer>[\s\S]*?<\/li>/g, (_, number) => originalItems[1][Number(number) - 1]);
-      // The shared footer release updated these two asset versions on every reader.
+      // Apply the known shared chrome changes to the baseline. Article text,
+      // examples, and related links outside the exercises still match exactly.
       const expectedSource = original.replace(/\r\n/g, "\n")
         .replace('href="assets/styles.css?v=31"', 'href="assets/styles.css?v=32"')
-        .replace('src="assets/pwa.js?v=4"', 'src="assets/pwa.js?v=5"');
+        .replace('src="assets/pwa.js?v=4"', 'src="assets/pwa.js?v=5"')
+        .replace('<meta name="theme-color" content="#829D34">', '<meta name="theme-color" content="#F8F7F3">')
+        .replace('  </head>', '    <link rel="stylesheet" href="assets/study-design.css?v=1">\n</head>')
+        .replace('<body>', '<body class="book-editorial book-post">')
+        .replace('\n          <p class="reader-label">站內學習筆記</p>', '');
       assert.equal(source, expectedSource, `${file}: unrelated content preserved`);
     }
     await page.goto(base + file);

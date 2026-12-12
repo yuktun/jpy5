@@ -21,8 +21,17 @@ const oldFiles = new Map(changed.map(file => [file, execFileSync("git", ["show",
 const previousVersion = oldFiles.get("assets/offline-assets.js").toString().match(/version: "([^"]+)"/)[1];
 const nextVersion = (await readFile(resolve(root, "assets/offline-assets.js"), "utf8")).match(/version: "([^"]+)"/)[1];
 assert.notEqual(previousVersion, nextVersion, "Regenerate the offline manifest; choose a revision preceding this release.");
-const exerciseMarkup = html => new DOMParser().parseFromString(html, "text/html").querySelector("#teacher-adverbs")?.outerHTML ?? null;
-const currentExercise = () => { const node = document.querySelector("#teacher-adverbs").cloneNode(true); node.querySelectorAll(".internet-required").forEach(note => note.remove()); return node.outerHTML; };
+const exerciseMarkup = html => {
+  const node = new DOMParser().parseFromString(html, "text/html").querySelector("#teacher-adverbs");
+  node?.removeAttribute("hidden");
+  return node?.outerHTML ?? null;
+};
+const currentExercise = () => {
+  const node = document.querySelector("#teacher-adverbs").cloneNode(true);
+  node.removeAttribute("hidden");
+  node.querySelectorAll(".internet-required, .exercise-question-guidance").forEach(note => note.remove());
+  return node.outerHTML;
+};
 let serveNew = false;
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 const server = createServer(async (request, response) => {
@@ -68,16 +77,20 @@ try {
   await page.locator("[data-offline-download]").click();
   await page.waitForFunction(() => document.querySelector(".pwa-status")?.dataset.state === "ready", null, { timeout: 60000 });
   await page.locator("[data-offline-close]").click();
+  await page.locator('.adverb-jump').click();
   await page.locator("#teacher-adverbs").waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("jpy5.chapter14.teacherUpdateSentinel")), '{"attempts":3,"starred":["keep"]}');
   assert.equal(await page.evaluate(() => localStorage.getItem("jpy5.chapter20.teacherUpdateSentinel")), "retained");
   await context.setOffline(true);
   for (let lesson = 13; lesson <= 20; lesson++) {
     await page.goto(`${base}chapter-${lesson}-vocabulary.html`);
+    assert(await page.locator('#teacher-adverbs').isHidden());
+    if (lesson===14) assert.equal(await page.locator('#teacher-adverbs').evaluate(node=>node.open),false);
+    await page.locator('.adverb-jump').click();
+    await page.locator('#teacher-adverbs').waitFor();
     if(lesson===14){
-      assert.equal(await page.locator('#teacher-adverbs').evaluate(node=>node.open),false);
+      assert.equal(await page.locator('#teacher-adverbs').evaluate(node=>node.open),true);
       assert.equal(await page.locator('[data-teacher-content],[data-teacher-login]').count(),0);
-      await page.locator('#teacher-adverbs > summary').click();
       assert.equal(await page.locator('.teacher-adverb-card').count(),4);
       assert.equal(await page.locator('.adverb-ja').count(),8);
       assert.equal(await page.locator('.teacher-question-list > li').count(),7);
@@ -87,6 +100,8 @@ try {
     if(lesson===14)await page.locator('#teacher-adverbs > summary').click();
     assert.equal(await page.evaluate(currentExercise), expected, `Lesson ${lesson}: offline content must match the corrected release`);
     if(lesson===14)await page.locator('#teacher-adverbs > summary').click();
+    assert.equal(await page.locator('#teacher-adverbs .exercise-question-guidance').count(),
+      await page.locator('#teacher-adverbs .teacher-question-list > li').count(), `Lesson ${lesson}: Chinese guidance loads offline`);
     const first = page.locator("#teacher-adverbs [data-answer-toggle]").first();
     const answerId = await first.getAttribute("aria-controls");
     await first.click();
@@ -96,7 +111,7 @@ try {
   const cold=await context.newPage();
   await cold.goto(`${base}chapter-14-vocabulary.html`);
   assert.equal(await cold.locator('#teacher-adverbs').evaluate(node=>node.open),false);
-  await cold.locator('#teacher-adverbs > summary').click();
+  await cold.locator('.adverb-jump').click();
   await cold.locator('#teacher-adverbs [data-answer-toggle]').first().click();
   assert.equal(await cold.locator('#adverb-answer-1').isVisible(),true);
   await cold.goto(`${base}chapter-14-notes.html`);

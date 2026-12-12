@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -49,7 +50,7 @@ try{
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-14-textbook.html`);
     if(index===0)assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue is not the default");
-    else await page.locator('[data-mode="dialogue"]').click();
+    else await chooseListeningMode(page, "dialogue");
     assert.equal(await page.locator(".dialogue-row").count(),22);
     assert.equal(await page.locator(".focus-line").count(),9,"item 1 intentionally has two highlighted answer segments");
     assert.equal(await page.locator(".focus-fixed").first().evaluate(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent;}),"星野鉄郎");
@@ -61,7 +62,7 @@ try{
     assert.equal(await page.locator("[data-dialog-listen]").isVisible(),true);
     await page.locator("[data-dialog-close]").first().click();
 
-    await page.locator('[data-mode="comprehension"]').click();
+    await chooseListeningMode(page, "comprehension");
     assert.equal(await page.locator("[data-comprehension]").count(),6);
     assert.equal(await page.locator(".textbook-answer-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
@@ -70,7 +71,7 @@ try{
     await page.locator('[data-reference-toggle="tb-c1"]').click();
     assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案 \/ 課本解答/);
 
-    await page.locator('[data-mode="activities"]').click();
+    await chooseListeningMode(page, "activities");
     assert.deepEqual(await page.locator(".textbook-activity-card>header h2").allTextContents(),["1. やってみよう","5. 練習しよう","6. チャレンジしよう"]);
     assert.equal(await page.locator(".textbook-task-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
@@ -82,15 +83,15 @@ try{
     assert.equal(await page.locator('[data-draft="activity-1"]').inputValue(),`昔話 ${viewport.width}`);
 
     if(index===0){
-      await page.locator('[data-mode="focus"]').click(); assert.equal(await page.locator(".focus-card").count(),8);
-      await page.locator('[data-mode="cards"]').click(); assert.equal(await page.locator("#conversation-card").count(),1);
-      await page.locator('[data-mode="choice"]').click(); assert.equal(await page.locator(".conversation-options button").count(),4);
-      await page.locator('[data-mode="order"]').click(); assert((await page.locator(".word-bank button").count())>0);
-      await page.locator('[data-mode="dictation"]').click(); assert.equal(await page.locator("#dictation-answer").count(),1);
-      await page.locator('[data-mode="mistakes"]').click(); assert.equal(await page.locator(".stage-heading").count(),1);
+      await chooseListeningMode(page, "focus"); assert.equal(await page.locator(".focus-card").count(),8);
+      await chooseListeningMode(page, "cards"); assert.equal(await page.locator("#conversation-card").count(),1);
+      await chooseListeningMode(page, "choice"); assert.equal(await page.locator(".conversation-options button").count(),4);
+      await chooseListeningMode(page, "order"); assert((await page.locator(".word-bank button").count())>0);
+      await chooseListeningMode(page, "dictation"); assert.equal(await page.locator("#dictation-answer").count(),1);
+      await chooseListeningMode(page, "mistakes"); assert.equal(await page.locator(".stage-heading").count(),1);
     }
 
-    await page.locator('[data-mode="cloze"]').click();
+    await chooseListeningMode(page, "cloze");
     assert.match(await page.locator(".stage-heading .kicker").innerText(),/課本 3\. もう一度聞こう/);
     assert.equal(await page.locator("[data-cloze]").count(),9);
     assert.equal(await page.locator("#cloze-official-answers").isHidden(),true);
@@ -106,7 +107,7 @@ try{
     assert.match(await page.locator(".answer-message").innerText(),/八項全部正確/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
 
-    await page.locator('[data-mode="comprehension"]').click();
+    await chooseListeningMode(page, "comprehension");
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);
   }
   await page.reload();

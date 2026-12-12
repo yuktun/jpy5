@@ -58,6 +58,7 @@ try{
   }
   for(const theme of ['light','dark']){await page.evaluate(theme=>window.JPY5.setTheme(theme),theme);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`notes ${width} ${theme} overflow`);}
   await page.goto(base+'chapter-13-vocabulary.html');
+  await page.locator('[data-vocab-list-toggle]').click();
   assert.equal(await page.locator('.vocab-row').count(),191);assert.equal(await page.locator('[data-oct17-vocabulary]').count(),26);
   assert.equal(await page.locator('[data-oct17-vocabulary][open]').count(),0);
   for(const disclosure of await page.locator('[data-oct17-vocabulary]').all()){
@@ -81,6 +82,7 @@ const offline=await browser.newContext({hasTouch:true,viewport:{width:390,height
 await offline.route('https://**/*',route=>route.abort());
 try{
  await coldPage.goto(base+'chapter-13-notes.html');await coldPage.waitForFunction(()=>navigator.serviceWorker.controller&&document.querySelector('.pwa-status')?.dataset.state==='online');
+ await coldPage.locator('.book-study-header .site-utilities > summary').click();
  await coldPage.locator('.pwa-status').click();await coldPage.locator('[data-offline-download]').click();
  await coldPage.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});
  await offline.setOffline(true);
@@ -88,7 +90,7 @@ try{
  assert.equal(await cold.locator('[data-oct17-grammar]').count(),5);assert.equal(await cold.locator('[data-oct17-answer]').count(),11);
  assert.equal(await cold.locator('[data-oct17-grammar][open],.textbook-answer[open]').count(),0);
  await cold.locator('[data-textbook-pattern="yone"] > summary').tap();
- await cold.locator('[data-textbook-question="yone-1"] details > summary').tap();
+ await cold.locator('[data-textbook-question="yone-1"] > .textbook-answer > summary').tap();
  assert(await cold.locator('[data-oct17-answer="yone-1"]').isVisible());
  await cold.goto(base+'chapter-13-vocabulary.html');assert.equal(await cold.locator('[data-oct17-vocabulary]').count(),26);
  await cold.goto(base+'chapter-13-review.html');assert.equal(await cold.locator('[data-oct17-index]').count(),1);

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { buildStudyHeader } from "./study-navigation-template.mjs";
 
 const root = process.cwd();
 const pages = (await readdir(root)).filter(name => name.endsWith(".html")).sort();
@@ -14,6 +15,7 @@ const manifest = JSON.parse(await readFile(join(root, "manifest.webmanifest"), "
 const serviceWorker = await readFile(join(root, "sw.js"), "utf8");
 const pwa = await readFile(join(root, "assets", "pwa.js"), "utf8");
 const styles = await readFile(join(root, "assets", "styles.css"), "utf8");
+const sharedDesign = await readFile(join(root, "assets", "study-design.css"), "utf8");
 const analytics = await readFile(join(root, "assets", "analytics.js"), "utf8");
 const navigation = JSON.parse(await readFile(join(root, "assets", "lesson-navigation.json"), "utf8"));
 const quickSwitcher = await readFile(join(root, "assets", "lesson-quick-switcher.js"), "utf8");
@@ -21,6 +23,7 @@ const home = await readFile(join(root, "index.html"), "utf8");
 const learningGuide = await readFile(join(root, "assets", "learning-guide.js"), "utf8");
 const notes = await readFile(join(root, "assets", "notes.js"), "utf8");
 const reading = await readFile(join(root, "assets", "reading.js"), "utf8");
+const listeningStudy = await readFile(join(root, "assets", "listening-study.js"), "utf8");
 const grammarExtraFiles = [13, 14, 15, 16, 17, 18, 19, 20].map(lesson => `ch${lesson}-grammar-extra-data.js`);
 const conversationModules = ["conversation.js", ...[14, 15, 16, 17, 18, 19, 20].map(lesson => `ch${lesson}-conversation.js`)];
 const conversationDataFiles = ["conversation-data.js", ...[14, 15, 16, 17, 18, 19, 20].map(lesson => `ch${lesson}-conversation-data.js`)];
@@ -38,11 +41,14 @@ for (const page of pages) {
   assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/, `${page} has no app manifest`);
   assert.match(html, /<script src="assets\/pwa\.js(?:\?v=[2345])?" defer><\/script>/, `${page} does not register the PWA`);
   assert.match(html, /<script src="assets\/analytics\.js" defer><\/script>/, `${page} does not load production analytics`);
+  assert.match(html, /<link rel="stylesheet" href="assets\/study-design\.css\?v=\d+">/, `${page} is missing the study design`);
+  assert.match(html, /class="[^"]*site-utilities[^"]*">[\s\S]*?<div data-offline-slot><\/div>/, `${page} must render the tools offline slot in HTML`);
   assert(assetMatches.includes(page), `${page} is missing from the offline inventory`);
 }
 assert.equal(pages.length, 111, "unexpected page count; review the offline inventory");
 assert.equal(manifest.scope, "/jpy5/");
 assert.equal(manifest.start_url, "/jpy5/");
+assert(assetMatches.includes("assets/study-design.css"));
 assert.match(serviceWorker, /importScripts\("assets\/offline-assets\.js"\)/);
 assert.match(serviceWorker, /JPY5_DOWNLOAD/, "pack download requires an explicit message");
 assert.match(serviceWorker, /JPY5_REMOVE/, "offline content must be removable");
@@ -67,12 +73,20 @@ for (const lesson of navigation.lessons) {
 const studyPages = pages.filter(page => /^chapter-\d+(?:-[a-z]+)?\.html$/.test(page));
 for (const page of studyPages) {
   const html = await readFile(join(root, page), "utf8");
-  assert.match(html, /assets\/lesson-quick-switcher\.js\?v=4/, `${page} must load the consolidated navigation`);
+  assert.match(html, /assets\/lesson-quick-switcher\.js\?v=\d+/, `${page} must load the lesson navigation and resume recorder`);
+  if (page.endsWith("-reading.html")) {
+    assert.match(html, /data-reader-lesson-menu/, `${page} must use the compact reading menu`);
+  } else {
+    const [, lesson, module] = page.match(/^chapter-(\d+)(?:-([a-z]+))?\.html$/);
+    const shared = buildStudyHeader(navigation, Number(lesson), module);
+    assert(html.replace(/\r\n/g, "\n").includes(shared), `${page} must match the reusable study header`);
+    assert.doesNotMatch(html, /<nav class="lesson-pills module-lesson-switcher"/, `${page} retains a duplicate lesson navigation`);
+  }
 }
 assert.equal(studyPages.length, 72, "each lesson hub and all eight modules must load the consolidated navigation");
-assert.match(quickSwitcher, /\["textbook", "聆聽"\]/, "Listening must remain in module navigation");
-assert.match(quickSwitcher, /\["review", "複習"\]/, "Review must remain in module navigation");
-assert.match(quickSwitcher, /document\.querySelectorAll\("\.module-lesson-switcher,.reading-controls \.lesson-pills"\)\.forEach\(nav => nav\.remove\(\)\)/, "legacy duplicate lesson navigation must be removed");
+assert.match(quickSwitcher, /\["textbook", "聽力"\]/, "Listening must remain in visit names");
+assert.match(quickSwitcher, /\["review", "本課練習"\]/, "Review must remain in visit names");
+assert.match(sharedDesign, /grid-template-columns: repeat\(5, minmax\(0, 1fr\)\)/, "the five sections must share the available width");
 assert.doesNotMatch(quickSwitcher, /const lessons\s*=\s*\[/, "available lessons must not be hardcoded in the browser navigation");
 assert.match(home, /class="header-guide-button learning-guide-open"/, "homepage header must retain the learning guide trigger");
 assert.doesNotMatch(home, /learning-guide-preview|learning-guide-card/, "homepage must not render a learning guide content section");
@@ -109,6 +123,7 @@ assert.match(styles, /\.focus-detail-dialog:not\(\[open\]\)\{display:none\}/, "c
 assert.match(styles, /\.focus-detail-dialog\[open\]\{display:flex;position:fixed;top:50%;left:50%;flex-direction:column;margin:0;transform:translate\(-50%,-50%\)\}/, "open listening dialogs must be viewport-centred flex frames");
 assert.doesNotMatch(styles, /\.focus-detail-dialog\{display:flex;flex-direction:column;height:/, "listening dialogs must not force a viewport-sized empty body");
 assert.match(styles, /\.focus-detail-body\{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto/, "only the listening dialog body may scroll");
+assert.match(listeningStudy, /const player = JPY5SegmentPlayer\.attach\(audio\)/, "the shared listening dock must use the verified segment player");
 for (const module of conversationModules) {
   const source = await readFile(join(root, "assets", module), "utf8");
   if (module === "ch17-conversation.js") {
@@ -121,7 +136,8 @@ for (const module of conversationModules) {
     assert.doesNotMatch(source, /showModal\(/, "Lesson 18 must keep its inline answer-and-replay interface");
     const modes = source.match(/const renderers=\{([^}]+)\}/)?.[1].split(",");
     assert(["dialogue","translation","comprehension","activities","focus","blanks","guide"].every(mode=>modes?.includes(mode)), `${module} must retain all completed listening study modes`);
-    assert.match(source, /JPY5SegmentPlayer\.attach\(audio\)/, `${module} must attach the verified segment player`);
+    assert.match(source, /const study = JPY5ListeningStudy\.attach\(audio, stage\)/, `${module} must attach the shared listening dock`);
+    assert.match(source, /const segmentPlayer = study\.player/, `${module} must reuse the dock's verified segment player`);
     assert.match(source, /segmentPlayer\.play\(target\)/, `${module} must retain verified sentence replay`);
     continue;
   }

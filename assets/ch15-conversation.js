@@ -3,11 +3,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const teacher = window.JPY5_L15_DEC05;
   const stage = document.querySelector("#conversation-stage");
   const audio = document.querySelector("#lesson-audio");
-  const segmentPlayer = JPY5SegmentPlayer.attach(audio);
+  const study = JPY5ListeningStudy.attach(audio, stage);
+  const segmentPlayer = study.player;
   const fresh = () => ({mode:"dialogue", card:0, flipped:false, furigana:true, attempts:0, marks:{}, mistakes:{}, stars:{}, comprehensionAnswers:{}, comprehensionMistakes:{}, drafts:{}});
   let state = {...fresh(), ...JPY5.read("conversation", {})};
-  const requestedMode = new URLSearchParams(location.search).get("mode");
-  if ([...document.querySelectorAll("[data-mode]")].some(b=>b.dataset.mode===requestedMode)) state.mode=requestedMode;
   let current = 0;
   let built = [];
   let orderPool = [];
@@ -40,7 +39,6 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function setMode(mode) {
     state.mode = mode; state.flipped = false; current = 0; built = []; orderPool = []; save();
-    document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     render();
   }
   const listenButton = (id, label="重聽原句") => {
@@ -199,6 +197,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function render() {
     const renderers = {dialogue:renderDialogue,translation:renderTranslation,comprehension:renderComprehension,activities:renderActivities,focus:renderFocus,cards:renderCards,choice:renderChoice,order:renderOrder,cloze:renderCloze,dictation:renderDictation,mistakes:renderMistakes};
     (renderers[state.mode] || renderDialogue)();
+    study.rendered(state.mode, data.translation);
     if (state.mode === "comprehension") JPY5ListeningPartTwo.prepare(stage);
     stage.querySelectorAll('.conversation-options button,.sentence-build button,.word-bank button,.card-answer-label + strong,.mistake-list h3').forEach(node=>node.innerHTML=ruby(node.textContent));
     stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));
@@ -225,7 +224,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (state.mode === "cards" && e.code === "Space") { e.preventDefault(); state.flipped=!state.flipped; save(); render(); }
     if (state.mode === "cards" && ["ArrowLeft","ArrowRight"].includes(e.key)) { state.card=(state.card+(e.key==="ArrowRight"?1:data.items.length-1))%data.items.length; state.flipped=false; save(); render(); }
   });
-  document.querySelectorAll("[data-mode]").forEach(b => b.classList.toggle("active",b.dataset.mode===state.mode));
+  state.mode = study.initialMode(state.mode);
   updateSummary(); render();
   if (location.hash) requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
 });

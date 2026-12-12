@@ -4,7 +4,7 @@
   "start_url": "/jpy5/",
   "scope": "/jpy5/",
   "display": "standalone",
-  "background_color": "#FAF9F3",
-  "theme_color": "#829D34",
+  "background_color": "#F8F7F3",
+  "theme_color": "#F8F7F3",
   "icons": [{ "src": "assets/app-icon.png", "sizes": "any", "type": "image/png", "purpose": "any maskable" }]
 }

@@ -4,7 +4,7 @@
   const speedKey = "jpy5.reading.playbackRate";
   const validSpeed = value => speeds.includes(Number(value)) ? Number(value) : 1;
   window.JPY5PlaybackSpeed = {
-    attach(media) {
+    attach(media, placement) {
       const fullAudio = media[0];
       if (controls.has(fullAudio)) return controls.get(fullAudio);
       let speed = 1;
@@ -22,10 +22,14 @@
         select.append(option);
       }
       label.append(select);
-      const wrapper = document.createElement("div");
-      wrapper.className = "audio-speed-controls";
-      fullAudio.before(wrapper);
-      wrapper.append(...media, label);
+      if (placement) {
+        placement.append(label);
+      } else {
+        const wrapper = document.createElement("div");
+        wrapper.className = "audio-speed-controls";
+        fullAudio.before(wrapper);
+        wrapper.append(...media, label);
+      }
       function apply(value, remember = false) {
         speed = validSpeed(value);
         select.value = String(speed);

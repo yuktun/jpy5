@@ -8,8 +8,10 @@ assert.doesNotMatch(html,/install-app-card|install-app-heading/);
 assert.equal((html.match(/data-install-app-section/g)||[]).length,1);
 assert.match(html,/<details class="site-utilities">[\s\S]*?<div class="utility-install-app" data-install-app-section>[\s\S]*?<\/details>/);
 assert.match(html, /data-install-app>加入桌面<\/button>/);
-const selectedLesson = html.match(/<option value="(\d+)" selected>/)[1];
-for(const module of ['vocabulary','notes','reading','textbook','review','flashcards','quiz','history']) assert(html.includes(`href="chapter-${selectedLesson}-${module}.html"`));
+const selectedLesson = html.match(/<option value="(\d+)"[^>]* selected>/)[1];
+const studyLinks = html.match(/<nav class="home-module-nav"[\s\S]*?<\/nav>/)[0];
+assert.deepEqual([...studyLinks.matchAll(/data-module="([a-z]+)"/g)].map(match => match[1]), ['vocabulary','notes','reading','textbook','review']);
+for(const module of ['vocabulary','notes','reading','textbook','review']) assert(studyLinks.includes(`href="chapter-${selectedLesson}-${module}.html"`));
 for(let lesson=13;lesson<=20;lesson++) assert(html.includes(`href="chapter-${lesson}.html"`));
 assert(html.includes('data-sync-login'));
 function fixture({apple=false,ipad=false,standalone=false,navigatorStandalone=false}={}) {
@@ -45,4 +47,4 @@ for(const outcome of ['dismissed','accepted']) {
  await f.click();f.handlers.get('appinstalled')();assert(f.section.hidden);assert(!f.dialog.open);assert(!f.classes.has('grammar-extra-open'));assert.equal(f.document.activeElement,f.summary);
 }
 {const f=fixture();f.handlers.get('beforeinstallprompt')({preventDefault(){},async prompt(){throw Error('fixture');}});await f.click();assert(f.feedback.textContent.includes('暫時未能'));}
-console.log('Homepage install passed: one tools button, eight shortcuts/eight lessons/sync, repeated fallback, close/Escape/focus/scroll, iPhone/iPad guidance, standalone hiding, accepted/dismissed/error/install lifecycle fixtures.');
+console.log('Homepage install passed: one tools button, five shortcuts/eight lessons/sync, repeated fallback, close/Escape/focus/scroll, iPhone/iPad guidance, standalone hiding, accepted/dismissed/error/install lifecycle fixtures.');

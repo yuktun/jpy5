@@ -1,3 +1,4 @@
+import {showReadingTranslation} from './reading-reader-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
 import {once} from 'node:events';
@@ -62,7 +63,8 @@ try {
     await audio.evaluate(element=>element.pause());
     assert.equal(await page.locator('.audio-internet-required').count(),1);
     if(module==='reading') {
-      await page.locator('[data-reading-mode="translation"]').click();
+      await showReadingTranslation(page);
+      assert.equal(await page.locator('[data-reading-dock]').evaluate(dock=>getComputedStyle(dock).position),'fixed');
       for(const selector of ['[data-reading-play]','[data-reading-sentence]']) {
         await page.locator(selector).first().click();
         await page.waitForFunction(()=>{const a=document.querySelector('[data-reading-paragraph-audio]');return a&&!a.paused&&!a.seeking&&a.readyState>=2&&a.currentTime>0;});

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import { mockSegmentMedia } from './segment-media-fixture.mjs';
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -30,7 +31,7 @@ assert.deepEqual([...new Set(Array.from(data.textbookActivities,item=>item.secti
 assert(data.dialogue.some(row=>row[0]==="ミラー"&&row[2]===7),"conversation-script speaker correction is missing");
 
 const html=await readFile(resolve(root,"chapter-15-textbook.html"),"utf8");
-assert.match(html,/🎧 話す・聞く/);
+assert.match(html,/<h1 id="listening-page-title">聽力<\/h1>/);
 assert.match(html,/自訂理解練習為應用程式學習輔助/);
 
 const types={".html":"text/html",".js":"text/javascript",".css":"text/css",".json":"application/json",".png":"image/png",".webmanifest":"application/manifest+json"};
@@ -49,8 +50,8 @@ try{
     await page.goto(`${base}/chapter-15-textbook.html`);
     if(index===0){
       assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue is not the default");
-      assert.deepEqual(await page.locator(".mode-tabs [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","translation","comprehension","activities","focus","cards","choice","order","cloze","dictation","mistakes"]);
-    }else await page.locator('[data-mode="dialogue"]').click();
+      assert.deepEqual(await page.locator(".mode-tabs [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","translation","focus","comprehension","activities","cards","choice","order","cloze","dictation","mistakes"]);
+    }else await chooseListeningMode(page, "dialogue");
     assert.equal(await page.locator(".focus-line").count(),8);
     assert.equal(await page.locator('.dialogue-row [data-listen]').count(),8);
     await page.locator('[data-listen="1"]').click();
@@ -65,7 +66,7 @@ try{
     assert.equal(await page.locator("[data-dialog-listen]").isVisible(),true);
     await page.locator("[data-dialog-close]").first().click();
 
-    await page.locator('[data-mode="comprehension"]').click();
+    await chooseListeningMode(page, "comprehension");
     assert.equal(await page.locator("[data-comprehension]").count(),6);
     assert.equal(await page.locator(".textbook-answer-card").count(),8);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
@@ -74,7 +75,7 @@ try{
     await page.locator('[data-reference-toggle="tb-c1"]').click();
     assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案 \/ 課本解答/);
 
-    await page.locator('[data-mode="activities"]').click();
+    await chooseListeningMode(page, "activities");
     assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),["1. やってみよう","4. 言ってみよう","5. 練習しよう","6. チャレンジしよう"]);
     assert.equal(await page.locator(".pronunciation-number-grid article").count(),4);
     assert.equal(await page.locator(".textbook-task-card").count(),7);
@@ -88,7 +89,7 @@ try{
     await page.locator("#furigana-toggle").click();
     assert(await page.locator(".textbook-activity-card ruby").count()>0,"furigana ON did not affect new activities");
 
-    await page.locator('[data-mode="cloze"]').click();
+    await chooseListeningMode(page, "cloze");
     assert.match(await page.locator(".stage-heading .kicker").innerText(),/課本 3\. もう一度聞こう/);
     assert.equal(await page.locator("[data-cloze]").count(),8);
     assert.equal(await page.locator("#cloze-official-answers").isHidden(),true);
@@ -101,19 +102,19 @@ try{
     assert.match(await page.locator(".answer-message").innerText(),/全部句子正確/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
 
-    await page.locator('[data-mode="comprehension"]').click();
+    await chooseListeningMode(page, "comprehension");
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);
     await page.reload();
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);
-    await page.locator('[data-mode="activities"]').click();
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator('[data-draft="activity-1"]').inputValue(),`お見合い ${viewport.width}`);
     if(index===0){
-      await page.locator('[data-mode="focus"]').click(); assert.equal(await page.locator(".focus-card").count(),8);
-      await page.locator('[data-mode="cards"]').click(); assert.equal(await page.locator("#conversation-card").count(),1);
-      await page.locator('[data-mode="choice"]').click(); assert.equal(await page.locator(".conversation-options button").count(),4);
-      await page.locator('[data-mode="order"]').click(); assert((await page.locator(".word-bank button").count())>0);
-      await page.locator('[data-mode="dictation"]').click(); assert.equal(await page.locator("#dictation-answer").count(),1);
-      await page.locator('[data-mode="mistakes"]').click(); assert.equal(await page.locator(".stage-heading").count(),1);
+      await chooseListeningMode(page, "focus"); assert.equal(await page.locator(".focus-card").count(),8);
+      await chooseListeningMode(page, "cards"); assert.equal(await page.locator("#conversation-card").count(),1);
+      await chooseListeningMode(page, "choice"); assert.equal(await page.locator(".conversation-options button").count(),4);
+      await chooseListeningMode(page, "order"); assert((await page.locator(".word-bank button").count())>0);
+      await chooseListeningMode(page, "dictation"); assert.equal(await page.locator("#dictation-answer").count(),1);
+      await chooseListeningMode(page, "mistakes"); assert.equal(await page.locator(".stage-heading").count(),1);
     }
   }
   assert.deepEqual(errors,[],errors.join("\n"));

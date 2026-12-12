@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { chooseReadingActivity, showReadingTranslation, toggleReadingFurigana } from './reading-reader-test-helpers.mjs';
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -85,74 +86,76 @@ try {
     }[lesson.number];
     if (expectedRuby) {
       const mode = lesson.number === 13 ? "exam" : "questions";
-      await page.locator(`[data-reading-mode="${mode}"]`).click();
-      const ruby = await page.locator("#reading-stage ruby").evaluateAll(nodes => nodes.map(node => [node.firstChild.textContent, node.querySelector("rt").textContent]));
+      await chooseReadingActivity(page, mode);
+      const ruby = await page.locator("#reading-practice-stage ruby").evaluateAll(nodes => nodes.map(node => [node.firstChild.textContent, node.querySelector("rt").textContent]));
       for (const [baseText, kana] of expectedRuby) assert(ruby.some(([base, rt]) => base === baseText && rt === kana), `Lesson ${lesson.number} reading of ${baseText}`);
     }
-    await page.locator('[data-reading-mode="original"]').click();
+    await chooseReadingActivity(page, "original");
     assert.equal(await page.locator(".reading-paper [data-reading-play]").count(), lesson.paragraphs.length);
-    await page.locator('[data-reading-mode="translation"]').click();
-    assert.equal(await page.locator('[data-reading-mode="translation"]').evaluate(node => node.classList.contains("active")), true, `Lesson ${lesson.number} tab active`);
-    assert.equal(await page.locator(".translation-list article").count(), lesson.paragraphs.length, `Lesson ${lesson.number} translation count`);
-    assert.equal(await page.locator(".translation-list .translation-original").count(), lesson.paragraphs.length, `Lesson ${lesson.number} original count`);
-    const originals = await page.locator(".translation-list .translation-original").evaluateAll(nodes => nodes.map(node => {
+    assert.equal(await page.locator('#reader-practice :is([data-reading-mode="translation"], [data-reading-mode="teacher"])').count(), 0, 'Teacher notes and translations are accessed from the passage');
+
+    const first = page.locator(".unified-reading-paragraph").first();
+    const firstOriginal = await first.locator(".translation-original").elementHandle();
+    const firstPeek = first.locator("[data-peek-paragraph]");
+    await firstPeek.click();
+    assert.equal(await first.locator(".reader-translation").isVisible(), true);
+    assert.equal(await page.locator(".reader-translation:visible").count(), 1, "One paragraph toggles independently");
+    assert(await firstOriginal.evaluate(node => node.isConnected), "Translation toggle retains original DOM");
+    await showReadingTranslation(page);
+    const allTranslations = page.locator(".reader-translation:visible");
+    assert.deepEqual(await allTranslations.allTextContents(), lesson.paragraphs.map(paragraph => paragraph.zh));
+    assert.equal(await page.locator(".unified-reading-paragraph").count(), lesson.paragraphs.length);
+    const originals = await page.locator(".unified-reading-paragraph .translation-original").evaluateAll(nodes => nodes.map(node => {
       const copy = node.cloneNode(true);
       copy.querySelectorAll("rt").forEach(rt => rt.remove());
       return copy.textContent.trim();
     }));
     assert.deepEqual(originals, lesson.paragraphs.map(paragraph => paragraph.jp), `Lesson ${lesson.number} original text`);
-    assert(await page.locator(".translation-original rt").count() > 0, `Lesson ${lesson.number} furigana shown`);
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await page.locator(".translation-original rt").count(), 0);
-    await page.locator("#furigana-toggle").click();
-    const play = page.locator(".translation-list [data-reading-play]");
+
+    const rubyReadings = page.locator(".translation-original rt:visible");
+    assert(await rubyReadings.count() > 0);
+    await toggleReadingFurigana(page);
+    assert.equal(await rubyReadings.count(), 0);
+    await toggleReadingFurigana(page);
+
+    const play = page.locator(".unified-reading-paragraph [data-reading-play]");
     assert.equal(await play.count(), lesson.paragraphs.length);
-    await play.nth(0).click();
-    assert.equal(await play.nth(0).getAttribute("aria-pressed"), "true");
+    await play.first().click();
     const clip = page.locator("audio[data-reading-paragraph-audio]");
     assert.equal(await clip.getAttribute("src"), lesson.timing.src);
-    assert.equal(await clip.evaluate(audio => audio.currentTime), lesson.timing.paragraphs[0].start);
-    await play.nth(1).click();
-    assert.equal(await play.nth(0).getAttribute("aria-pressed"), "false");
-    assert.equal(await play.nth(1).getAttribute("aria-pressed"), "true");
-    assert.equal(await clip.evaluate(audio => audio.currentTime), lesson.timing.paragraphs[1].start);
-    await play.nth(1).click();
-    assert.equal(await play.nth(1).getAttribute("aria-pressed"), "false");
-    assert.equal(await clip.evaluate(audio => audio.paused), true);
-    for (const [index, range] of lesson.timing.paragraphs.entries()) {
-      await play.nth(index).click();
-      assert.equal(await clip.evaluate(audio => audio.currentTime), range.start);
-      await clip.evaluate((audio, end) => {
-        audio.currentTime = end - 0.2;
-        audio.dispatchEvent(new Event("timeupdate"));
-      }, range.end);
-      assert.equal(await play.nth(index).getAttribute("aria-pressed"), "true");
-      await clip.evaluate((audio, end) => {
-        audio.currentTime = end + 0.1;
-        audio.dispatchEvent(new Event("timeupdate"));
-      }, range.end);
-      assert.equal(await play.nth(index).getAttribute("aria-pressed"), "false");
-      assert.equal(await clip.evaluate(audio => audio.paused), true);
-      assert.equal(await clip.evaluate(audio => audio.currentTime), range.end);
+    const start = lesson.timing.paragraphs[0].start;
+    const retainedOriginal = await first.locator(".translation-original").elementHandle();
+    const assertClipRetained = async () => {
+      assert.equal(await play.first().getAttribute("aria-pressed"), "true");
+      assert.equal(await clip.evaluate(audio => audio.paused), false);
+      assert.equal(await clip.evaluate(audio => audio.currentTime), start);
+      assert(await retainedOriginal.evaluate(node => node.isConnected), "Help controls preserve the source paragraph");
+    };
+    await assertClipRetained();
+    await page.locator("[data-reader-translation]").click();
+    assert.equal(await allTranslations.count(), 0);
+    await assertClipRetained();
+    await firstPeek.click();
+    assert.equal(await allTranslations.count(), 1);
+    await assertClipRetained();
+    const note = first.locator("[data-peek-notes]");
+    if (lesson.number <= 15) {
+      await note.click();
+      assert(await first.locator("[data-teacher-paragraph]:visible").count() > 0);
+      await assertClipRetained();
+      await note.click();
+      assert.equal(await first.locator("[data-teacher-paragraph]:visible").count(), 0);
+    } else {
+      assert.equal(await note.count(), 0, "No empty teacher notes control");
     }
-    await play.nth(0).click();
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await clip.evaluate(audio => audio.paused), true, "Rerender stops paragraph playback");
-    await play.nth(0).click();
-    await page.evaluate(() => document.querySelector(".reading-audio-workspace audio").play());
-    assert.equal(await play.nth(0).getAttribute("aria-pressed"), "false", "Full audio stops paragraph audio");
-    assert.equal(await page.locator('[data-reading-play][aria-pressed="true"]').count(), 0);
+    await toggleReadingFurigana(page);
+    await assertClipRetained();
+    await toggleReadingFurigana(page);
+    await assertClipRetained();
+    await play.first().click();
     assert.equal(await clip.evaluate(audio => audio.paused), true);
-    await page.locator("#furigana-toggle").click();
-    await play.nth(0).click();
-    await clip.evaluate(audio => audio.dispatchEvent(new Event("error")));
-    assert.equal(await play.nth(0).innerText(), "↻ 重試播放");
-    assert.equal(await clip.evaluate(audio => audio.paused), true, "Failed audio can be retried");
-    await play.nth(0).click();
-    await page.locator('[data-reading-mode="original"]').click();
-    assert.equal(await clip.evaluate(audio => audio.paused), true, "Tab change stops paragraph playback");
-    await page.locator('[data-reading-mode="translation"]').click();
-    assert.match(await page.locator("#reading-stage").innerText(), /完整日文原文/);
+    await showReadingTranslation(page);
+    assert.equal(await allTranslations.count(), lesson.paragraphs.length);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 ? [] : Array.from(document.querySelectorAll("body *")).filter(node => {
       if (node.closest(".mode-tabs, .lesson-pills")) return false;
       const rect = node.getBoundingClientRect();
@@ -162,7 +165,7 @@ try {
     if (lesson.number === 20) await page.screenshot({ path: resolve("tmp/reading-translation-20-mobile.png"), fullPage: true });
   }
   assert.deepEqual(errors, [], errors.join("\n"));
-  console.log(`Reading furigana and original-track paragraph playback passed for lessons ${lessons.map(lesson => lesson.number).join(", ")}.`);
+  console.log(`Bilingual source integrity, reading aids, and uninterrupted original-track paragraph playback passed for lessons ${lessons.map(lesson => lesson.number).join(", ")}.`);
 } finally {
   await browser.close();
   await new Promise(done => server.close(done));

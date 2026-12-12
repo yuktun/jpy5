@@ -1,0 +1,612 @@
+/* Vocabulary, grammar and assessment workspaces. */
+.book-workbook {
+  --workbook-width: 780px;
+  --workbook-shadow: 0 5px 24px color-mix(in srgb, var(--book-ink, #202b3d) 7%, transparent);
+  --paper: var(--book-paper);
+  --white: var(--book-surface);
+  --ink: var(--book-ink);
+  --muted: var(--book-muted);
+  --line: var(--book-line);
+  --sage: var(--book-tint);
+  --red: var(--book-accent);
+  --button-bg: var(--book-primary);
+  --button-text: var(--book-on-primary);
+  --primary: var(--book-primary);
+  --primary-dark: var(--book-primary);
+  --primary-light: var(--book-tint);
+  width: min(var(--workbook-width), calc(100% - 40px));
+  min-height: 0;
+  margin: 0 auto;
+  padding: 34px 0 64px;
+  color: var(--book-ink);
+  font-family: var(--book-sans);
+}
+
+.book-workbook [hidden] { display: none !important; }
+.book-workbook :focus-visible { outline: 2px solid var(--book-primary); outline-offset: 3px; }
+.book-workbook-heading { margin: 0 0 18px; }
+.book-vocabulary .book-workbook-heading,
+.book-flashcards .book-workbook-heading,
+.book-history .book-workbook-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.book-workbook-heading h1 {
+  margin: 0;
+  font-size: clamp(1.52rem, 3vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.4;
+}
+.book-workbook-heading p { margin: 10px 0 0; color: var(--book-muted); font-size: .94rem; line-height: 1.7; }
+.book-workbook-actions { display: flex; gap: 8px; }
+.book-workbook-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: inherit;
+  font-size: .87rem;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+}
+.book-workbook-button:hover,
+.book-workbook-button[aria-expanded="true"] { background: var(--book-tint); border-color: var(--book-primary); }
+
+/* Shared memory card and its independent controls. */
+.book-vocabulary .vocab-complete-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  width: 100%;
+  padding: 0;
+}
+.book-vocabulary .vocab-card-column { position: static; }
+.book-vocabulary .vocab-card,
+.book-flashcards .flashcard {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: stretch;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 406px;
+  padding: 17px 36px 20px;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  box-shadow: var(--workbook-shadow);
+  color: var(--book-ink);
+  cursor: pointer;
+  overflow: visible;
+  touch-action: pan-y;
+}
+.book-vocabulary .vocab-card:disabled,
+.book-flashcards .flashcard:disabled { cursor: default; }
+.book-vocabulary .vocab-card > #vocab-card-number,
+.book-flashcards .flashcard > .card-kicker {
+  justify-self: start;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  color: var(--book-muted);
+  font-size: .85rem;
+  font-weight: 650;
+  line-height: 1.45;
+  letter-spacing: .02em;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.book-vocabulary .vocab-card > #vocab-card-number { padding-right: 48px; }
+.book-vocabulary .vocab-card-speak {
+  top: 17px;
+  right: 24px;
+  width: 42px;
+  height: 42px;
+  color: var(--book-primary);
+  background: var(--book-soft);
+  border-color: var(--book-line);
+}
+.book-vocabulary .vocab-card-speak:hover { background: var(--book-tint); }
+.book-vocabulary .vocab-card > div,
+.book-flashcards .flashcard > #card-front,
+.book-flashcards .flashcard > #card-back {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  min-width: 0;
+}
+.book-vocabulary #vocab-card-front h2,
+.book-flashcards #card-front h2 {
+  margin: 10px 0;
+  color: var(--book-ink);
+  font: 500 clamp(2.5rem, 6vw, 4.5rem)/1.25 var(--book-ja);
+  text-wrap: balance;
+  line-break: strict;
+  overflow-wrap: anywhere;
+}
+.book-flashcards #card-front h2 { font-size: clamp(1.85rem, 4.2vw, 3.6rem); line-height: 1.45; }
+.book-flashcards #card-front h2:not([lang]) { font-family: inherit; font-size: clamp(1.6rem, 3.5vw, 2.5rem); }
+.book-flashcards .book-deck-selector:has([data-deck="examples"].active) + .flashcard-area #card-front h2 {
+  font-size: clamp(1.4rem, 3.25vw, 2.65rem);
+}
+.book-vocabulary #vocab-card-front p,
+.book-flashcards #card-front p { margin: 0; color: var(--book-muted); font-size: .83rem; font-weight: 500; line-height: 1.6; letter-spacing: .02em; }
+.book-vocabulary #vocab-card-back .card-retained-prompt { margin: 5px 0 13px; font: 500 1.45rem/1.5 var(--book-ja); }
+.book-vocabulary #vocab-card-back .card-revealed-answer {
+  margin: 0 0 10px;
+  color: var(--book-primary);
+  font: 500 clamp(2rem, 4.5vw, 3.7rem)/1.22 var(--book-ja);
+  text-wrap: balance;
+}
+.book-vocabulary #vocab-card-back strong { margin: 8px 0 4px; color: var(--book-ink); font-size: 1.11rem; }
+.book-vocabulary #vocab-card-back span,
+.book-vocabulary #vocab-card-back small { color: var(--book-muted); font-size: .85rem; overflow-wrap: anywhere; }
+.book-vocabulary #vocab-card-back > span { margin: 0 0 6px; }
+.book-flashcards #card-back > div { width: 100%; }
+.book-flashcards #card-back h2,
+.book-flashcards #card-back h3 {
+  margin: 8px 0;
+  color: var(--book-ink);
+  font: 500 clamp(1.3rem, 3vw, 2.15rem)/1.6 var(--book-ja);
+  overflow-wrap: anywhere;
+}
+.book-flashcards #card-back h2:not([lang]) { font-family: inherit; }
+.book-flashcards #card-back .example-jp { font: 500 1.3rem/1.8 var(--book-ja); }
+.book-flashcards #card-back .formation { padding: 9px 14px; border-radius: 8px; }
+.book-flashcards #card-back .contrast-note { margin-bottom: 0; }
+.book-vocabulary #vocab-flip-hint,
+.book-flashcards #flip-hint {
+  justify-self: center;
+  margin: 0;
+  color: var(--book-muted);
+  font-size: .84rem;
+}
+.book-vocabulary .vocab-card-wrap,
+.book-flashcards .flashcard-area { min-width: 0; }
+.book-flashcards .flashcard-area { width: 100%; padding: 0; }
+.book-workbook .card-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 14px 0 0;
+}
+.book-workbook .card-actions button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 59px;
+  padding: 5px 3px;
+  border-radius: 10px;
+  color: var(--book-ink);
+  background: var(--book-surface);
+  border-color: var(--book-line);
+  line-height: 1.15;
+}
+.book-workbook .card-actions button > span { font-size: 1.3rem; }
+.book-workbook .card-actions button > small { font-size: .75rem; }
+.book-workbook .card-actions button:hover,
+.book-workbook .card-actions button[aria-pressed="true"] { background: var(--book-tint); border-color: var(--book-primary); }
+.book-workbook .card-actions .danger { color: var(--book-accent); }
+.book-workbook .card-actions .success { color: var(--book-primary); }
+.book-workbook .card-actions [id$="-prev"],
+.book-workbook .card-actions [id$="-next"],
+.book-workbook #prev-card,
+.book-workbook #next-card { color: var(--book-primary); }
+.book-card-foot,
+.book-flashcards .study-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 13px 0 0;
+  color: var(--book-muted);
+  font-size: .83rem;
+}
+.book-card-foot > span { margin-right: auto; }
+.book-card-foot a {
+  margin: 0;
+  padding: 6px 0;
+  color: var(--book-primary);
+  background: none;
+  border: 0;
+  font: inherit;
+  text-underline-offset: 3px;
+}
+.book-flashcards .book-deck-selector { margin-bottom: 12px; }
+.book-flashcards .book-deck-selector .segmented { width: fit-content; }
+.book-workbook .segmented { background: var(--book-soft); border: 1px solid var(--book-line); border-radius: 9px; padding: 3px; }
+.book-workbook .segmented button,
+.book-card-settings .chip,
+.book-card-settings .filter-row button,
+.book-card-settings .vocab-section-tabs button,
+.book-quiz #pattern-filters button {
+  min-height: 42px;
+  border-radius: 7px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  border-color: var(--book-line);
+  font-size: .85rem;
+  line-height: 1.35;
+}
+.book-workbook .segmented button.active,
+.book-card-settings button.active,
+.book-quiz #pattern-filters button.active {
+  color: var(--book-primary);
+  background: var(--book-tint);
+  border-color: var(--book-primary);
+  font-weight: 700;
+}
+.book-vocabulary .vocab-card-column > [data-mounted-question-help],
+.book-flashcards .flashcard-area > [data-mounted-question-help] { margin: 8px 0 0; }
+.book-workbook .exercise-question-guidance { border-color: var(--book-line); }
+
+.book-card-settings {
+  width: min(570px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  padding: 0 22px 20px;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  color: var(--book-ink);
+  box-shadow: 0 18px 70px #0004;
+  overscroll-behavior: contain;
+}
+.book-card-settings::backdrop { background: rgb(14 21 33 / .55); }
+.book-card-settings-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 14px 0;
+  background: var(--book-surface);
+  border-bottom: 1px solid var(--book-line);
+}
+.book-card-settings-head h2 { margin: 0; font-size: 1.12rem; }
+.book-setting-field { min-width: 0; padding: 0; margin: 17px 0 0; border: 0; }
+.book-setting-field legend { margin-bottom: 7px; padding: 0; color: var(--book-muted); font-size: .84rem; font-weight: 700; }
+.book-setting-field .vocab-section-tabs { display: flex; flex-wrap: wrap; margin-bottom: 0; }
+.book-setting-field .vocab-section-tabs button { padding-inline: 12px; }
+.book-setting-field .vocab-mode-controls { margin: 0; }
+.book-setting-field .vocab-mode-controls > .chip { justify-self: start; }
+.book-setting-field #shuffle-toggle { margin: 8px 0 0; }
+.book-setting-field .vocab-review-filters { margin: 0; }
+.book-setting-field .jump-row { justify-content: start; align-items: center; margin: 0; }
+.book-setting-field .jump-row input { min-height: 40px; border-radius: 6px; font: inherit; }
+.book-card-settings .vocab-summary { margin-top: 17px; gap: 8px; }
+.book-card-settings .vocab-summary span { min-width: 0; flex: 1 1 65px; padding: 6px 8px; border-radius: 8px; text-align: center; }
+.book-card-settings .vocab-summary strong { color: var(--book-primary); font-family: inherit; font-size: 1.15rem; font-weight: 650; line-height: 1.5; }
+.book-card-settings > .text-button { color: var(--book-accent); }
+
+/* The search pane has its own query and does not filter the card deck. */
+.book-word-list-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 14px;
+  margin: 0 0 10px;
+}
+.book-word-list-heading h2 { margin: 0; font-size: 1.12rem; }
+.book-word-list-heading span { color: var(--book-muted); font-size: .78rem; }
+.book-vocabulary .vocab-list-column {
+  padding: 15px 0 0;
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  box-shadow: var(--workbook-shadow);
+  overflow: clip;
+}
+.book-vocabulary .vocab-list-tools {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+  margin: 0 14px 12px;
+}
+.book-vocabulary .vocab-list-tools select,
+.book-vocabulary .vocab-list-tools .search-input {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-paper);
+  color: var(--book-ink);
+  font: inherit;
+  font-size: .87rem;
+}
+.book-vocabulary .vocab-list-tools select { grid-column: 2; grid-row: 1; max-width: 110px; }
+.book-vocabulary .vocab-list-tools .search-input { grid-column: 1; grid-row: 1; }
+.book-vocabulary .vocab-list { border: 0; border-top: 1px solid var(--book-line); }
+.book-vocabulary .vocab-list:empty { min-height: 80px; }
+.book-vocabulary .vocab-list-column .vocab-list { max-height: min(65dvh, 700px); }
+.book-vocabulary .vocab-row {
+  grid-template-columns: 21px minmax(0, 1fr) 42px;
+  align-items: start;
+  gap: 3px 9px;
+  padding: 11px 14px;
+  background: var(--book-surface);
+  border-color: var(--book-line);
+}
+.book-vocabulary .vocab-row > * { min-width: 0; }
+.book-vocabulary .vocab-row > span { grid-column: 1; padding-top: 3px; }
+.book-vocabulary .vocab-row > div { grid-column: 2; }
+.book-vocabulary .vocab-row b[lang="ja"] { font: 600 1.12rem/1.5 var(--book-ja); }
+.book-vocabulary .vocab-row > p { grid-column: 2; color: var(--book-ink); font-size: .86rem; }
+.book-vocabulary .vocab-row > em { display: block; grid-column: 2; }
+.book-vocabulary .vocab-row > em small { display: inline; margin-left: 6px; }
+.book-vocabulary .vocab-row > details { grid-column: 1 / -1; }
+.book-vocabulary .vocab-row .vocab-row-speak { grid-column: 3; grid-row: 1 / span 2; width: 42px; height: 42px; }
+.book-vocabulary .vocab-row:target { background: var(--book-tint); }
+.book-vocabulary .book-vocab-sources,
+.book-vocabulary [data-book-vocab-supplement] { width: 100%; margin: 26px 0 0; scroll-margin-top: 18px; }
+.book-vocabulary .source-note { width: 100%; margin: 12px 0; }
+
+/* Grammar notebook and anchored table of contents. */
+.book-notes { --workbook-width: 1110px; }
+.book-notes .book-workbook-heading h1 { margin-bottom: 6px; }
+.book-notes-jump { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.book-notes-jump a { color: var(--book-primary); font-size: .85rem; text-underline-offset: 3px; }
+.book-notes-index { display: none; }
+.book-notes .grammar-section,
+.book-notes .grammar-section:nth-of-type(n) {
+  padding: 0 0 28px;
+  min-width: 0;
+  background: none;
+}
+.book-notes .grammar-section .section-heading { margin: 0 0 12px; }
+.book-notes .grammar-section .section-heading h2 { margin: 0; font-size: 1.12rem; font-weight: 700; }
+.book-notes .note-card {
+  padding: 26px clamp(18px, 4vw, 38px);
+  border-radius: 14px;
+  border: 1px solid var(--book-line);
+  background: var(--book-surface);
+  box-shadow: var(--workbook-shadow);
+  overflow-wrap: anywhere;
+}
+.book-notes .grammar-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.book-notes .note-card .card-topline { color: var(--book-muted); font-size: .79rem; letter-spacing: .02em; }
+.book-notes .note-card .card-topline span:first-child { display: none; }
+.book-notes .note-card .card-topline { justify-content: flex-end; }
+.book-notes .note-card h3[id] {
+  margin: 8px 0 8px;
+  scroll-margin-top: 24px;
+  color: var(--book-ink);
+  font: 500 clamp(1.8rem, 3.5vw, 2.6rem)/1.4 var(--book-ja);
+}
+.book-notes .note-card .meaning { margin: 0 0 15px; font-weight: 650; color: var(--book-ink); }
+.book-notes .note-card .formation,
+.book-flashcards .formation { padding: 12px 16px; background: var(--book-tint); border-radius: 8px; color: var(--book-ink); }
+.book-notes .note-card .usage-note { margin: 12px 0 0; padding: 0; background: none; color: var(--book-ink); font-size: .92rem; line-height: 1.8; }
+.book-notes .note-card .contrast-note { margin: 12px 0 18px; background: var(--book-paper); border-left-width: 2px; font-size: .87rem; }
+.book-notes .note-card .example { margin: 0; padding: 9px 0 0; border-top: 1px solid var(--book-line); }
+.book-notes .note-card .example + .example,
+.book-notes .ch14-examples-rest > .example:first-child { margin-top: 10px; }
+.book-notes .note-card .example-jp { color: var(--book-ink); font: 500 clamp(1.15rem, 2vw, 1.33rem)/2 var(--book-ja); }
+.book-notes .note-card .example-zh { color: var(--book-muted); font-size: .86rem; line-height: 1.7; }
+.book-notes .note-card .example-label { color: var(--book-muted); }
+.ch14-notes-mobile .ch14-toc-trigger { background: var(--book-primary); color: var(--book-on-primary); border-color: var(--book-primary); }
+.ch14-notes-mobile .ch14-toc-sheet { background: var(--book-surface); color: var(--book-ink); }
+.ch14-notes-mobile .ch14-toc-list a[aria-current] { background: var(--book-tint); }
+.ch14-notes-mobile .ch14-toc-number { color: var(--book-primary); font-size: .93rem; }
+
+/* Setup, runner, results and saved attempts. */
+.book-quiz,
+.book-history { --workbook-width: 800px; }
+.book-quiz .quiz-setup,
+.book-quiz .quiz-runner,
+.book-quiz .quiz-result,
+.book-history .history-toolbar,
+.book-history .history-list {
+  width: 100%;
+  margin-inline: 0;
+}
+.book-quiz .quiz-setup,
+.book-quiz .quiz-result,
+.book-quiz .question-card,
+.book-history .history-card,
+.book-history .empty-state {
+  padding: clamp(18px, 4vw, 32px);
+  border: 1px solid var(--book-line);
+  border-radius: 14px;
+  background: var(--book-surface);
+  box-shadow: var(--workbook-shadow);
+}
+.book-quiz .quiz-setup h2 { margin: 0; font-size: 1.15rem; }
+.book-quiz .setup-block { margin: 16px 0; }
+.book-quiz .setup-block > span { color: var(--book-muted); font-size: .85rem; font-weight: 650; letter-spacing: 0; }
+.book-quiz .setup-block.inline { gap: 8px 17px; }
+.book-quiz .setup-block.inline label { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; font-size: .87rem; }
+.book-workbook input[type="checkbox"] { accent-color: var(--book-primary); }
+.book-quiz .quiz-setup .segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: none; border: 0; padding: 0; }
+.book-quiz .quiz-setup .quiz-mode-picker { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.book-quiz .quiz-setup .segmented button {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  min-height: 64px;
+  padding: 9px 12px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  text-align: left;
+}
+.book-quiz .quiz-setup .segmented button.active { border-color: var(--book-primary); }
+.book-quiz .quiz-setup .segmented button strong { font-size: .95rem; }
+.book-quiz .quiz-setup .segmented button small { color: var(--book-muted); font-size: .77rem; }
+.book-quiz .quiz-setup #pattern-filters button[lang="ja"] { font-family: var(--book-ja); }
+.book-quiz .setup-block.inline,
+.book-quiz .answer-explanation:empty { margin-bottom: 0; }
+.book-quiz #setup-message:empty,
+.book-quiz .answer-explanation:empty,
+.book-quiz .book-quiz-resume:not(:has(button:not([hidden]))):has(p:empty) { display: none; }
+.book-quiz .book-quiz-resume { margin-bottom: 20px; }
+.book-quiz .book-quiz-resume:has(button:not([hidden])) {
+  padding: 12px 15px 15px;
+  border: 1px solid var(--book-line);
+  border-radius: 10px;
+  background: var(--book-tint);
+}
+.book-quiz #resume-message { margin: 0 0 8px; color: var(--book-ink); }
+.book-quiz #start-quiz { margin-top: 12px; }
+.book-quiz .quiz-setup:has(#continue-quiz:not([hidden])) #start-quiz,
+.book-quiz .quiz-result #new-quiz {
+  color: var(--book-primary);
+  background: var(--book-surface);
+  border: 1px solid var(--book-line);
+}
+.book-quiz .quiz-result:has(#retry-wrong[hidden]) #new-quiz {
+  color: var(--book-on-primary);
+  background: var(--book-primary);
+  border-color: var(--book-primary);
+}
+.book-workbook .primary-button,
+.book-workbook .secondary-button { min-height: 44px; padding: 9px 14px; border-radius: 9px; }
+.book-workbook .primary-button { background: var(--book-primary); color: var(--book-on-primary); border: 1px solid var(--book-primary); }
+.book-workbook .secondary-button { background: var(--book-surface); color: var(--book-primary); border: 1px solid var(--book-line); }
+.book-workbook .secondary-button:hover { background: var(--book-tint); border-color: var(--book-primary); }
+.book-quiz .quiz-runner { padding: 0; }
+.book-quiz .quiz-progress { color: var(--book-muted); font-size: .86rem; }
+.book-quiz .quiz-progress button {
+  min-height: 42px;
+  border: 1px solid var(--book-line);
+  border-radius: 9px;
+  color: var(--book-primary);
+  background: var(--book-surface);
+}
+.book-quiz .quiz-progress button.active { border-color: var(--book-primary); background: var(--book-tint); }
+.book-quiz .progress-bar { height: 5px; border-radius: 5px; overflow: hidden; margin: 10px 0 14px; }
+.book-quiz .question-card { min-height: 0; }
+.book-quiz .question-card h2 { margin: 9px 0 18px; color: var(--book-ink); font: 550 clamp(1.23rem, 3vw, 1.7rem)/1.75 var(--book-ja); }
+.book-quiz .quiz-options button { min-height: 48px; border-radius: 8px; }
+.book-quiz .quiz-options button:not(.correct, .wrong):hover { border-color: var(--book-primary); }
+.book-quiz .quiz-options button.selected:not(.correct, .wrong) { border-color: var(--book-primary); background: var(--book-tint); }
+.book-quiz .quiz-options button.correct { border-color: var(--book-primary); color: var(--book-primary); background: var(--book-tint); }
+.book-quiz .quiz-options button.wrong { border-color: var(--book-accent); color: var(--book-accent); background: color-mix(in srgb, var(--book-accent) 9%, var(--book-surface)); }
+.book-quiz .answer-explanation { height: auto; min-height: 0; margin: 14px 0 0; }
+.book-quiz .book-result-label { margin: 0; color: var(--book-muted); font-size: .89rem; }
+.book-quiz #result-score { margin: 4px 0 0; color: var(--book-primary); font-size: 2.25rem; font-variant-numeric: tabular-nums; }
+.book-quiz .quiz-result .runner-actions { justify-content: flex-start; margin-bottom: 17px; }
+.book-quiz .result-item { border-radius: 9px; }
+.book-quiz .result-item summary,
+.book-history .history-card summary { cursor: pointer; }
+
+.book-history:has(.empty-state) .history-toolbar,
+.book-history:has(.empty-state) .book-history-start { display: none; }
+.book-history .history-toolbar { margin: 0 0 8px; color: var(--book-muted); font-size: .85rem; }
+.book-history .history-toolbar .text-button { margin: 0; }
+.book-history .danger-text { color: var(--book-accent); }
+.book-history .history-list { gap: 10px; }
+.book-history .history-card { padding: 14px 18px; }
+.book-history .history-head { align-items: center; gap: 10px; }
+.book-history .history-head > div { display: flex; align-items: baseline; gap: 2px 12px; flex-wrap: wrap; }
+.book-history .history-head h2 { order: -1; margin: 0; color: var(--book-primary); font-variant-numeric: tabular-nums; font-size: 1.35rem; }
+.book-history .history-head h2 small { margin-left: 4px; color: var(--book-muted); font-size: .78rem; }
+.book-history .history-head p { color: var(--book-muted); font-size: .8rem; }
+.book-history .history-head .text-button { min-height: 42px; margin: 0; font-size: .83rem; white-space: nowrap; }
+.book-history .history-card > details { margin-top: 7px; border-top: 1px solid var(--book-line); }
+.book-history .history-card summary { min-height: 36px; padding-top: 9px; color: var(--book-primary); font-size: .85rem; }
+.book-history .history-answer { border-left-color: var(--book-primary); border-radius: 7px; }
+.book-history .history-answer.is-wrong { border-left-color: var(--book-accent); }
+.book-history .empty-state { padding: 48px 16px; }
+.book-history .empty-state h2 { margin: 0 0 8px; font-size: 1.16rem; }
+.book-history .empty-state p { margin: 0 0 18px; color: var(--book-muted); font-size: .91rem; }
+
+@media (min-width: 960px) {
+  .book-vocabulary.is-list-open { --workbook-width: 1200px; }
+  .book-vocabulary.is-list-open .vocab-complete-layout { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+}
+@media (min-width: 681px) {
+  .ch14-notes-mobile .book-notes {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
+    align-items: start;
+    gap: 4px 22px;
+  }
+  .book-notes .book-workbook-heading { grid-column: 1 / -1; }
+  .book-notes-index {
+    display: grid;
+    gap: 11px;
+    position: sticky;
+    top: 20px;
+    max-height: calc(100dvh - 40px);
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--book-line);
+    border-radius: 14px;
+    background: var(--book-surface);
+  }
+  .book-notes-index h2 { margin: 0; font-size: .99rem; }
+  .book-notes-index-group {
+    display: block;
+    padding: 5px 7px;
+    color: var(--book-muted);
+    font: 650 .84rem/1.6 var(--book-ja);
+    text-decoration: none;
+  }
+  .book-notes-index-link {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 4px;
+    align-items: baseline;
+    min-height: 39px;
+    padding: 7px;
+    color: var(--book-ink);
+    border-radius: 7px;
+    font: 500 .99rem/1.6 var(--book-ja);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  .book-notes-index-link .ch14-toc-number { color: var(--book-primary); }
+  .book-notes-index-link:hover,
+  .book-notes-index-link[aria-current] { background: var(--book-tint); color: var(--book-primary); }
+  .ch14-notes-mobile .book-notes-jump a[href="#read-write"],
+  .ch14-notes-mobile .book-notes-jump a[href="#speak-listen"] { display: none; }
+}
+
+@media (max-width: 959px) {
+  .book-vocabulary.is-list-open .vocab-card-column { display: none; }
+}
+@media (max-width: 680px) {
+  .book-workbook {
+    width: calc(100% - 28px);
+    padding: 20px 0 38px;
+  }
+  .book-workbook-heading { margin-bottom: 14px; }
+  .book-vocabulary .vocab-card,
+  .book-flashcards .flashcard { min-height: 350px; padding: 13px 16px 16px; }
+  .book-vocabulary .vocab-card-speak { top: 13px; right: 14px; }
+  .book-vocabulary #vocab-card-front h2 { font-size: clamp(2.5rem, 11vw, 3.2rem); }
+  .book-vocabulary .vocab-list-column .vocab-list { max-height: none; }
+  .book-card-foot,
+  .book-flashcards .study-stats { font-size: .78rem; }
+  .ch14-notes-mobile .book-notes { width: 100%; padding: 20px var(--ch14-toc-gutter) 28px 14px; }
+  .book-notes .note-card { padding: 18px 15px; }
+  .book-notes .note-card h3[id] { font-size: 1.7rem; }
+  .book-quiz .quiz-setup .quiz-mode-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .book-quiz .quiz-mode-picker [data-mode="challenge"] { grid-column: 1 / -1; }
+}
+
+@media (max-width: 359px) {
+  .book-workbook .card-actions { gap: 4px; }
+  .book-workbook .card-actions button > small { font-size: .69rem; }
+}

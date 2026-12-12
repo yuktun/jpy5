@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { chooseReadingActivity, toggleReadingFurigana } from "./reading-reader-test-helpers.mjs";
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {createRequire} from "node:module";
@@ -23,8 +24,7 @@ assert.match(confirm.calendarTable.answerNote,/出版社正誤表.*明治6年（
 assert.deepEqual(Array.from(confirm.reasons.answers),["気持ちや考え","西洋先進国","外交","閏年の調整の問題","財政的","人件費","12月","2か月"]);
 
 const html=await readFile(resolve(root,"chapter-17-reading.html"),"utf8");
-assert.match(html,/課本 1・3・4・5 活動/);
-assert.match(html,/13 題模擬考試/);
+assert.match(html,/13\s*題模擬考試/);
 assert.match(html,/參照課本解答冊及出版社正誤表/);
 assert.match(html,/13題模擬考試為應用程式學習輔助，並非課本印刷問題/);
 
@@ -42,9 +42,9 @@ try{
     await page.goto(`${base}/chapter-17-reading.html`);
     await page.evaluate(()=>localStorage.clear());
     await page.reload();
-    assert.equal(await page.locator('[data-reading-mode="original"]').evaluate(button=>button.classList.contains("active")),true,"original reading is not the default");
+    assert.equal(await page.locator("#reading-stage .translation-original").first().isVisible(),true,"original reading is not the default");
     assert.equal(await page.locator("[data-paragraph]").count(),6);
-    await page.locator('[data-reading-mode="questions"]').click();
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator(".ch14-textbook-section").count(),4);
     assert.deepEqual(await page.locator(".ch14-textbook-section>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent.replace(/\s+/g," ").trim()})),["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
     assert.equal(await page.locator("[data-q]").count(),0,"custom mock questions leaked into textbook mode");
@@ -63,15 +63,16 @@ try{
     assert.doesNotMatch(tableAnswers,/^2 明治5年（1872年）$/m);
     const draft=`私の地域の暦について調べます。${viewport.width}`;
     await page.locator('[data-textbook-draft="think-calendar"]').fill(draft);
-    if((await page.locator("#furigana-toggle").innerText()).includes("OFF"))await page.locator("#furigana-toggle").click();
-    assert(await page.locator(".ch14-textbook-section ruby").count()>0,"furigana should appear on new textbook content");
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await page.locator(".ch14-textbook-section ruby").count(),0,"furigana OFF did not rerender textbook content");
+    if(await page.locator("#furigana-toggle").getAttribute("aria-pressed") === "false")await toggleReadingFurigana(page);
+    assert(await page.locator(".ch14-textbook-section rt:visible").count()>0,"furigana should appear on new textbook content");
+    await toggleReadingFurigana(page);
+    assert.equal(await page.locator(".ch14-textbook-section rt:visible").count(),0,"furigana OFF did not rerender textbook content");
     assert.equal(await page.locator('[data-textbook-draft="think-calendar"]').inputValue(),draft,"draft did not survive furigana rerender");
-    await page.locator('[data-reading-mode="original"]').click();
-    await page.locator('[data-reading-mode="questions"]').click();
+    await chooseReadingActivity(page, "original");
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator('[data-textbook-draft="think-calendar"]').inputValue(),draft,"draft did not survive mode switch");
     await page.reload();
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator('[data-textbook-draft="think-calendar"]').inputValue(),draft,"draft did not survive reload");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
   }
@@ -79,14 +80,14 @@ try{
   await page.goto(`${base}/chapter-17-reading.html`);
   await page.evaluate(()=>localStorage.clear());
   await page.reload();
-  await page.locator('[data-reading-mode="find"]').click();
+  await chooseReadingActivity(page, "find");
   assert.equal(await page.locator("[data-find]").count(),6,"find mode changed");
   await page.locator('[data-find="2"]').click();
   assert.equal(await page.locator(".find-feedback").innerText(),"搵啱了，呢段包含完整答案。");
-  await page.locator('[data-reading-mode="vocab"]').click();
+  await chooseReadingActivity(page, "vocab");
   assert.equal(await page.locator("#reading-vocab-card").count(),1,"vocab mode changed");
 
-  await page.locator('[data-reading-mode="exam"]').click();
+  await chooseReadingActivity(page, "exam");
   assert.equal(await page.locator(".exam-list article").count(),13);
   assert.deepEqual(await page.locator(".exam-list input").evaluateAll(inputs=>[...new Set(inputs.map(input=>input.name))]),Array.from({length:13},(_,index)=>`q${index+1}`));
   for(const [index,q] of data.questions.entries())await page.locator(`input[name="${q.id}"][value="${index===0?(q.answer+1)%q.options.length:q.answer}"]`).check();
@@ -94,7 +95,7 @@ try{
   const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem("jpy5.chapter17.reading")));
   assert.equal(saved.attempts.at(-1).score,12);
   assert(saved.wrong.includes("q1"));
-  await page.locator('[data-reading-mode="mistakes"]').click();
+  await chooseReadingActivity(page, "mistakes");
   assert.equal(await page.locator('[data-clear-wrong="q1"]').count(),1,"exam mistake did not reach review");
   assert.deepEqual(errors,[],errors.join("\n"));
   console.log("Lesson 17 reading checks passed: exact textbook order and answers, errata, hidden reveals, saved drafts, furigana, responsive layouts, and preserved q1-q13 exam.");

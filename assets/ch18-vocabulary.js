@@ -54,33 +54,61 @@ function renderList() {
     const inSection = selectedSection === "all" || item.section === selectedSection;
     return inSection && [item.kana,item.written,item.original,item.meaning,item.type,item.note,sectionLabel(item)].some(value => value.toLowerCase().includes(query));
   });
-  $("#vocab-list").innerHTML = matches.map(item => `<article class="vocab-row"><span>${item.id}</span><div><b lang="ja">${item.original || item.written}</b><small>${item.kana}${item.original && item.written && !/^[-－]$/.test(item.written) ? ` · ${item.written}` : ""}</small></div>${pronunciation.button(item, "vocab-row-speak", `data-vocab-speak="${item.id}"`)}<p>${item.meaning}${item.note ? `<small>${item.note}</small>` : ""}</p><em>${item.type}<small>${sectionLabel(item)}</small></em></article>`).join("");
+  $("#vocab-list").innerHTML = matches.map(item => `<article class="vocab-row" id="vocab-${item.id}"><span>${item.id}</span><div><b lang="ja">${item.original || item.written}</b><small>${item.kana}${item.original && item.written && !/^[-－]$/.test(item.written) ? ` · ${item.written}` : ""}</small></div>${pronunciation.button(item, "vocab-row-speak", `data-vocab-speak="${item.id}"`)}<p>${item.meaning}${item.note ? `<small>${item.note}</small>` : ""}</p><em>${item.type}<small>${sectionLabel(item)}</small></em></article>`).join("");
   $("#vocab-count").textContent = `顯示 ${matches.length} / ${vocabulary.length}`;
+}
+
+function setVocabularyStar(starred) {
+  const button = $("#vocab-star");
+  (button.querySelector("span") || button).textContent = starred ? "★" : "☆";
+  button.setAttribute("aria-pressed", String(starred));
 }
 
 function renderCard() {
   const deck = activeItems(), item = current();
-  document.querySelectorAll("[data-vocab-section]").forEach(button => button.classList.toggle("active", button.dataset.vocabSection === state.section));
-  document.querySelectorAll("[data-vocab-direction]").forEach(button => button.classList.toggle("active", button.dataset.vocabDirection === state.direction));
-  document.querySelectorAll("[data-vocab-filter]").forEach(button => button.classList.toggle("active", button.dataset.vocabFilter === state.filter));
+  document.querySelectorAll("[data-vocab-section]").forEach(button => {
+    const active = button.dataset.vocabSection === state.section;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-vocab-direction]").forEach(button => {
+    const active = button.dataset.vocabDirection === state.direction;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  document.querySelectorAll("[data-vocab-filter]").forEach(button => {
+    const active = button.dataset.vocabFilter === state.filter;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   $("#vocab-shuffle").classList.toggle("active", state.random);
-  $("#vocab-shuffle").textContent = state.random ? "隨機次序 ON" : "循序模式";
+  $("#vocab-shuffle").setAttribute("aria-pressed", String(state.random));
+  $("#vocab-shuffle").textContent = state.random ? "隨機次序" : "循序模式";
   $("#vocab-jump").max = deck.length || 1; $("#vocab-jump").value = item ? state.index + 1 : ""; $("#vocab-total").textContent = `/ ${deck.length}`;
   updateStats();
   const card = $("#vocab-card"); card.disabled = !item;
-  let helpHost=document.querySelector("#vocabulary-question-help");if(!helpHost){helpHost=document.createElement("div");helpHost.id="vocabulary-question-help";card.insertAdjacentElement("afterend",helpHost)}
+  const showAnswer = Boolean(item && flipped);
+  card.setAttribute("aria-expanded", String(showAnswer));
+  card.setAttribute("aria-describedby", `vocab-card-number ${showAnswer ? "vocab-card-back" : "vocab-card-front"} vocab-flip-hint`);
+  const hint = $("#vocab-flip-hint");
+  if (hint) {
+    hint.hidden = !item;
+    hint.textContent = showAnswer ? "點擊或按 Space 返回題目" : "點擊或按 Space 翻面";
+  }
+  let helpHost=document.querySelector("#vocabulary-question-help");if(!helpHost){helpHost=document.createElement("div");helpHost.id="vocabulary-question-help";($(".vocab-card-column .card-actions") || card).insertAdjacentElement("afterend",helpHost)}
   helpHost.innerHTML=item?window.JPY5ExerciseHelp.renderMemory({key:`vocabulary:${item.id}`,kind:"詞彙表記",direction:state.direction,prompt:frontText(item),source:{kind:"authored",label:"應用程式詞彙記憶練習（參考本課詞彙）"}}):"";
   $("#vocab-card-speaker").innerHTML = item ? pronunciation.button(item, "vocab-card-speak") : "";
   $("#vocab-card-number").textContent = item ? `${sectionLabel(item)} · ${state.index + 1} / ${deck.length}` : "沒有卡片";
   if (!item) {
     $("#vocab-card-front").hidden = false; $("#vocab-card-back").hidden = true;
+    $("#vocab-card-back").replaceChildren();
     $("#vocab-card-front").innerHTML = "<h2>這個分類暫時沒有卡片</h2><span>先完成或標記一些詞彙，再回來重溫。</span>";
-    $("#vocab-star").textContent = "☆"; save(); return;
+    setVocabularyStar(false); save(); return;
   }
   $("#vocab-card-front").hidden = flipped; $("#vocab-card-back").hidden = !flipped;
-  $("#vocab-card-front").innerHTML = `<p>${frontLabel()}</p><h2 lang="ja">${frontText(item)}</h2><span>點擊翻面查看答案</span>`;
-  $("#vocab-card-back").innerHTML = `<h2 class="card-retained-prompt" lang="ja">${frontText(item)}</h2><h2 class="card-revealed-answer" lang="ja">${backTitle(item)}</h2>${item.original && item.written && !/^[-－]$/.test(item.written) ? `<span class="vocab-writing">日文表記 · ${item.written}</span>` : ""}<strong>${item.meaning}</strong><span>${item.type}${item.note ? ` · ${item.note}` : ""}</span>`;
-  $("#vocab-star").textContent = state.starred.includes(item.id) ? "★" : "☆"; save();
+  $("#vocab-card-front").innerHTML = `<p>${frontLabel()}</p><h2 lang="ja">${frontText(item)}</h2>`;
+  $("#vocab-card-back").innerHTML = flipped ? `<h2 class="card-retained-prompt" lang="ja">${frontText(item)}</h2><h2 class="card-revealed-answer" lang="ja">${backTitle(item)}</h2>${item.original && item.written && !/^[-－]$/.test(item.written) ? `<span class="vocab-writing">日文表記 · ${item.written}</span>` : ""}<strong>${item.meaning}</strong><span>${item.type}${item.note ? ` · ${item.note}` : ""}</span>` : "";
+  setVocabularyStar(state.starred.includes(item.id)); save();
 }
 
 function resetPosition() { state.index = 0; flipped = false; }
@@ -109,6 +137,17 @@ $("#reset-vocabulary").onclick = () => { if(confirm("清除全部 108 詞的記�
 document.querySelectorAll("[data-vocab-section]").forEach(button => button.onclick=()=>{state.section=button.dataset.vocabSection;state.filter="all";resetPosition();renderCard();});
 document.querySelectorAll("[data-vocab-direction]").forEach(button => button.onclick=()=>{state.direction=button.dataset.vocabDirection;flipped=false;renderCard();});
 document.querySelectorAll("[data-vocab-filter]").forEach(button => button.onclick=()=>{state.filter=button.dataset.vocabFilter;resetPosition();renderCard();});
-document.addEventListener("keydown", event => { if(event.target.matches("input,textarea,select")||event.target.closest(".exercise-question-guidance"))return; if(event.code==="Space"){event.preventDefault();if(current()){flipped=!flipped;renderCard();}} if(event.key==="ArrowLeft")move(-1); if(event.key==="ArrowRight")move(1); });
+document.addEventListener("keydown", event => {
+  const card = $("#vocab-card");
+  if (event.defaultPrevented || event.target.closest("input,textarea,select,summary,a,dialog,[contenteditable],.exercise-question-guidance,button:not(#vocab-card)") || !card.getClientRects().length) return;
+  if (event.code === "Space") {
+    event.preventDefault();
+    card.click();
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    move(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
 renderList(); renderCard();
 

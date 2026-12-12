@@ -1,21 +1,15 @@
 (() => {
   const visitKey = "jpy5-navigation-last-visit-v1";
+  const sizeKey = "jpy5-navigation-text-size-v1";
   const classLesson = 15;
-  const modules = [
-    ["vocabulary", "詞彙"],
-    ["notes", "文法"],
-    ["reading", "閱讀"],
-    ["textbook", "聆聽"],
-    ["review", "複習"],
-    ["flashcards", "文法記憶卡"],
-    ["quiz", "文法測驗"],
-    ["history", "測驗紀錄"]
-  ];
-  const moduleNames = new Map(modules);
+  const moduleNames = new Map([
+    ["vocabulary", "生字"], ["notes", "文法筆記"], ["reading", "閱讀"], ["textbook", "聽力"],
+    ["review", "本課練習"], ["flashcards", "記憶卡"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]
+  ]);
   const page = location.pathname.split("/").pop();
-  const match = page.match(/^chapter-(\d+)(?:-([a-z]+))?\.html$/);
+  const chapter = page.match(/^chapter-(\d+)(?:-([a-z]+))?\.html$/);
   const chooser = document.querySelector("[data-home-lesson-picker]");
-  if (!match && !chooser) return;
+  const header = document.querySelector(".book-study-header");
 
   function routeFor(navigation, lesson, module) {
     if (!Number.isInteger(lesson) || !navigation.lessons.includes(lesson)) return null;
@@ -49,79 +43,93 @@
   }
 
   function renderHome(navigation) {
-    const classHub = routeFor(navigation, classLesson, null);
-    if (!classHub) return;
+    if (!routeFor(navigation, classLesson, null)) return;
     const select = chooser.querySelector("select");
+    const title = chooser.querySelector("[data-home-lesson-title]");
     const activityNav = chooser.querySelector(".home-module-nav");
-    const hint = chooser.querySelector("[data-home-lesson-hint]");
     const hub = chooser.querySelector("[data-selected-hub]");
-    const visitHeading = document.querySelector("[data-last-visit-heading]");
-    const visitDescription = document.querySelector("[data-last-visit-description]");
-    const visitLink = document.querySelector("[data-last-visit-link]");
-    const activityLinks = Array.from(activityNav.querySelectorAll("[data-module]"));
+    const resume = document.querySelector("[data-home-resume]");
+    const visitHeading = resume.querySelector("[data-last-visit-heading]");
+    const visitLink = resume.querySelector("[data-last-visit-link]");
+    const activityLinks = [...activityNav.querySelectorAll("[data-module]")];
 
-    const selectLesson = lesson => {
-      const selectedHub = routeFor(navigation, lesson, null);
-      if (!selectedHub) return;
-      hint.textContent = lesson === classLesson ? `課堂進度・第 ${classLesson} 課` : "";
+    function selectLesson(lesson) {
+      const destination = routeFor(navigation, lesson, null);
+      if (!destination) return;
+      title.textContent = select.selectedOptions[0].dataset.title;
       for (const link of activityLinks) {
         const href = routeFor(navigation, lesson, link.dataset.module);
         link.hidden = !href;
         if (href) link.href = href;
       }
       activityNav.setAttribute("aria-label", `第 ${lesson} 課學習活動`);
-      hub.href = selectedHub;
+      hub.href = destination;
       hub.setAttribute("aria-label", `開啟第 ${lesson} 課學習中心`);
-    };
+    }
 
-    const restoreHome = () => {
+    function restoreHome() {
       select.value = classLesson;
       selectLesson(classLesson);
       const visit = readVisit(navigation);
-      visitHeading.textContent = visit
-        ? `第 ${visit.lesson} 課・${moduleNames.get(visit.module) ?? "學習中心"}`
-        : `從第 ${classLesson} 課開始`;
-      visitDescription.textContent = visit ? "這部裝置上次開啟的學習頁面。" : "跟隨課堂進度，也可選擇其他課次。";
-      visitLink.href = visit?.route ?? classHub;
-      visitLink.firstElementChild.textContent = visit ? "繼續上次開啟的頁面" : "開始學習";
-    };
+      resume.hidden = !visit;
+      if (!visit) return;
+      const name = moduleNames.get(visit.module) ?? "學習中心";
+      visitHeading.textContent = `第 ${visit.lesson} 課・${name}`;
+      visitLink.href = visit.route;
+    }
 
-    const options = navigation.lessons
-      .filter(lesson => routeFor(navigation, lesson, null))
-      .map(lesson => new Option(`第 ${lesson} 課`, lesson));
-    select.replaceChildren(...options);
+    for (const option of select.options) {
+      option.disabled = !routeFor(navigation, Number(option.value), null);
+    }
     select.disabled = false;
     restoreHome();
     select.addEventListener("change", () => selectLesson(Number(select.value)));
     window.addEventListener("pageshow", event => { if (event.persisted) restoreHome(); });
   }
 
-  function renderSwitcher(navigation, lesson, module) {
-    const header = document.querySelector(".site-header");
-    if (!header) return;
-    const switcher = document.createElement("nav");
-    switcher.className = "lesson-quick-switcher";
-    switcher.setAttribute("aria-label", `第 ${lesson} 課學習導覽`);
-    const options = navigation.lessons
-      .filter(target => routeFor(navigation, target, null))
-      .map(target => `<option value="${target}"${target === lesson ? " selected" : ""}>第 ${target} 課</option>`)
-      .join("");
-    const links = modules.map(([name, label]) => {
-      const href = routeFor(navigation, lesson, name);
-      if (!href) return `<span class="lesson-module-unavailable" aria-disabled="true">${label}</span>`;
-      const active = name === module ? ' class="active" aria-current="page"' : "";
-      return `<a href="${href}"${active}>${label}</a>`;
-    }).join("");
-    switcher.innerHTML = `<label class="lesson-select-label">課次<select class="lesson-select" aria-label="切換課次">${options}</select></label><div class="lesson-quick-sections">${links}</div>`;
-    document.querySelectorAll(".module-lesson-switcher,.reading-controls .lesson-pills").forEach(nav => nav.remove());
-    header.insertAdjacentElement("afterend", switcher);
-    switcher.querySelector("select").addEventListener("change", event => {
-      const targetLesson = Number(event.currentTarget.value);
-      const destination = routeFor(navigation, targetLesson, module) || routeFor(navigation, targetLesson, null);
-      if (destination) location.assign(destination);
+  if (header) {
+    const lessonPicker = header.querySelector(".book-lesson-picker");
+    const display = header.querySelector(".book-display");
+    const menus = [lessonPicker, display, header.querySelector(".site-utilities")];
+    const buttons = [...display.querySelectorAll("[data-study-size]")];
+    const applySize = size => {
+      if (!buttons.some(button => button.dataset.studySize === size)) size = "normal";
+      document.documentElement.dataset.studySize = size;
+      for (const button of buttons) button.setAttribute("aria-pressed", String(size === button.dataset.studySize));
+    };
+    try { applySize(localStorage.getItem(sizeKey)); } catch { applySize("normal"); }
+    display.hidden = false;
+    display.addEventListener("click", event => {
+      const button = event.target.closest("[data-study-size]");
+      if (!button) return;
+      const size = button.dataset.studySize;
+      applySize(size);
+      try { localStorage.setItem(sizeKey, size); } catch {}
+    });
+    for (const menu of menus) {
+      menu.addEventListener("toggle", () => {
+        if (menu.open) menus.filter(other => other !== menu).forEach(other => { other.open = false; });
+      });
+    }
+    function dismiss(event) {
+      if (event.button !== 0) return;
+      for (const menu of [lessonPicker, display]) if (!menu.contains(event.target)) menu.open = false;
+    }
+    document.addEventListener("click", dismiss, { capture: true });
+    document.addEventListener("pointerup", event => {
+      if (event.pointerType === "touch" && event.isPrimary) dismiss(event);
+    }, { capture: true });
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      const menu = [lessonPicker, display].find(candidate => candidate.open);
+      if (!menu) return;
+      event.preventDefault();
+      menu.open = false;
+      menu.querySelector("summary").focus();
     });
   }
 
+  if (!chapter && !chooser) return;
   fetch("assets/lesson-navigation.json", { cache: "no-store" })
     .then(response => response.ok ? response.json() : null)
     .then(navigation => {
@@ -130,12 +138,18 @@
         renderHome(navigation);
         return;
       }
-      const lesson = Number(match[1]);
-      const module = match[2] ?? null;
+      const lesson = Number(chapter[1]);
+      const module = chapter[2] ?? null;
       if (routeFor(navigation, lesson, module) !== page) return;
+      if (header) {
+        for (const link of header.querySelectorAll("[data-lesson-target]")) {
+          const target = Number(link.dataset.lessonTarget);
+          const destination = routeFor(navigation, target, module) ?? routeFor(navigation, target, null);
+          if (destination) link.href = destination;
+        }
+      }
       recordVisit(lesson, module);
       window.addEventListener("pageshow", event => { if (event.persisted) recordVisit(lesson, module); });
-      renderSwitcher(navigation, lesson, module);
     })
     .catch(() => {});
 })();

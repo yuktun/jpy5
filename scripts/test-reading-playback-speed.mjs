@@ -1,3 +1,4 @@
+import {showReadingTranslation} from './reading-reader-test-helpers.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
@@ -16,14 +17,15 @@ async function setup(mode){
   if(mode==='invalid')set.call(localStorage,key,'0.9');
   window.rawPauses=[];const pause=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){if(this.hasAttribute('data-reading-paragraph-audio'))window.rawPauses.push(this.currentTime);return pause.call(this)};
  },{key,mode});
- await page.route('**/*.mp3',async route=>{const lesson=Number(new URL(route.request().url()).pathname.match(/(?:^|\D)(1[3-9]|20)(?:\D|$)/)?.[1]);
-  // Use the current page's exact original recording, without distributing it.
-  const n=Number(new URL(page.url()).pathname.match(/chapter-(\d+)/)?.[1])||lesson;
-  const bytes=await readFile(resolve(`tmp/reading-audio/${n}.mp3`)),m=route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/),start=m?+m[1]:0,end=m?.[2]?Math.min(+m[2],bytes.length-1):bytes.length-1;
+ await page.route('**/assets/audio/reading/*.mp3',async route=>{
+  const n=Number(new URL(page.url()).pathname.match(/chapter-(\d+)/)?.[1]);
+  const source=new URL(route.request().url()).pathname.slice(1);
+  const bytes=await readFile(process.env.JPY5_READING_AUDIO_DIR ? resolve(process.env.JPY5_READING_AUDIO_DIR,`${n}.mp3`) : resolve(source));
+  const m=route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/),start=m?+m[1]:0,end=m?.[2]?Math.min(+m[2],bytes.length-1):bytes.length-1;
   await route.fulfill({status:m?206:200,contentType:'audio/mpeg',body:bytes.subarray(start,end+1),headers:{'accept-ranges':'bytes',...(m?{'content-range':`bytes ${start}-${end}/${bytes.length}`}:{})}});
  });return page;
 }
-async function open(page,n){await page.goto(base+`chapter-${n}-reading.html`);await page.locator('[data-reading-mode="translation"]').click();}
+async function open(page,n){await page.goto(base+`chapter-${n}-reading.html`);await showReadingTranslation(page);}
 const lessons=(process.env.JPY5_SPEED_LESSONS||'13,14,15,16,17,18,19,20').split(',').map(Number);
 const selector='[data-reading-playback-speed]',audio='[data-reading-paragraph-audio]';
 async function playing(page){await page.waitForFunction(()=>{const a=document.querySelector('[data-reading-paragraph-audio]');return !a.paused&&!a.seeking&&a.readyState>=2})}
@@ -79,7 +81,7 @@ try{
    await page.locator('[data-reading-sentence]').first().click();await playing(page);
    assert.equal(await page.locator(audio).evaluate(a=>a.playbackRate),2);
    assert.equal(await page.locator(selector).inputValue(),'2');
-   await page.locator('[data-reading-mode="original"]').click();
+   await page.locator('[data-dock-play]').click();
    console.log('PASS failed audio at 2x: highlight clears, retry recovers and keeps selected speed');
   }
   console.log(`PASS lesson ${n}: eight rates, stops, repeat/switch, paragraph/full-track, reload and responsive control`);

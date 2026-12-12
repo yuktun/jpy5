@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseReadingActivity, openReadingDisplay, openReadingTools, showReadingTranslation} from './reading-reader-test-helpers.mjs';
 // Real existing MP3s are served locally for reproducibility; no audio is shipped.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -36,7 +37,7 @@ try{
     assert(c.start>=0&&c.end>c.start&&c.end<=ctx.window.JPY5_READING_PARAGRAPH_AUDIO[lesson].duration);
     if(i&&clips[i-1].end)assert(c.start>=clips[i-1].end);
   }
-  const bytes=await readFile(resolve(process.env.JPY5_READING_AUDIO_DIR||'tmp/reading-audio',`${lesson}.mp3`));
+  const bytes=await readFile(process.env.JPY5_READING_AUDIO_DIR ? resolve(process.env.JPY5_READING_AUDIO_DIR,`${lesson}.mp3`) : resolve(timing.src));
   const page=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844}}),errors=[],results=[];
   page.on('pageerror',e=>errors.push(e.stack));page.setDefaultTimeout(12000);
   await page.addInitScript(()=>{window.clipPauses=[];const pause=HTMLMediaElement.prototype.pause;HTMLMediaElement.prototype.pause=function(){if(this.hasAttribute('data-reading-paragraph-audio'))window.clipPauses.push(this.currentTime);return pause.call(this)}});
@@ -51,12 +52,12 @@ try{
   const baseText=locator=>locator.evaluate(el=>{const copy=el.cloneNode(true);copy.querySelectorAll('rt,rp').forEach(n=>n.remove());return copy.textContent});
   try{
     await page.goto(`${base}chapter-${lesson}-reading.html`,{waitUntil:'domcontentloaded'});
-    await page.locator('[data-reading-mode="translation"]').click();
+    await showReadingTranslation(page);
     assert.equal(await page.locator('[data-reading-sentence]').count(),counts[lesson]);
-    assert.equal(await page.locator('.translation-list article').count(),paragraphCounts[lesson]);
+    assert.equal(await page.locator('.unified-reading-paragraph').count(),paragraphCounts[lesson]);
     for(const p of data.paragraphs){
       assert.equal(await baseText(page.locator(`[data-reading-paragraph="${p.id}"] .translation-original`)),p.jp);
-      assert.equal(await page.locator(`[data-reading-paragraph="${p.id}"] > p`).evaluate(el=>{const clone=el.cloneNode(true);clone.querySelectorAll('.translation-original,[data-reading-play]').forEach(n=>n.remove());return clone.textContent}),p.zh);
+      assert.equal(await page.locator(`[data-reading-paragraph="${p.id}"] .reader-translation`).textContent(),p.zh);
     }
     const rubies=await page.locator('.translation-original ruby').allTextContents();
     if(lesson===15){const corrected=sentence('4-1');assert.equal(await corrected.getAttribute('aria-disabled'),null);assert.equal(await corrected.getAttribute('tabindex'),'0');const readings=await corrected.locator('rt').allTextContents();for(const kana of ['ぞん','かた','おお','おも'])assert(readings.includes(kana),`missing correct ruby ${kana}`);}
@@ -89,33 +90,38 @@ try{
     await page.evaluate(()=>{const buttons=[...document.querySelectorAll('[data-reading-sentence]:not([aria-disabled="true"])')];for(let i=0;i<60;i++)buttons[i%buttons.length].click();buttons[0].click()});
     await playing(first.start);assert.equal(await page.locator('[data-reading-sentence][aria-pressed="true"]').count(),1);
     for(const c of pending){
-      assert.equal(await sentence(c.id).getAttribute('aria-disabled'),'true');
-      assert.equal(await sentence(c.id).getAttribute('tabindex'),'-1');
+      assert.equal(await sentence(c.id).getAttribute('role'),null);
+      assert.equal(await sentence(c.id).getAttribute('tabindex'),null);
       await sentence(c.id).click({force:true});
       assert.equal(await sentence(first.id).getAttribute('aria-pressed'),'true');
-      assert.equal(await sentence(c.id).getAttribute('aria-pressed'),'false');
-      assert((await page.locator('.reading-stage-head').innerText()).includes('待核對'));
+      assert.equal(await sentence(c.id).getAttribute('aria-pressed'),null);
     }
     await page.locator('[data-reading-play="2"]').click();await playing(ctx.window.JPY5_READING_PARAGRAPH_AUDIO[lesson].paragraphs[1].start);
     assert.equal(await sentence(first.id).getAttribute('aria-pressed'),'false');
     await sentence(other.id).click();await playing(other.start);
     assert.equal(await page.locator('[data-reading-play="2"]').getAttribute('aria-pressed'),'false');
-    await page.locator('[data-reading-mode="original"]').click();await stopped();
-    assert.equal(await page.locator('[data-reading-sentence]').count(),0);
+    await page.locator(`[data-peek-paragraph="${other.paragraph}"]`).click();
+    assert.equal(await audio.evaluate(a=>a.paused),false,'Translation keeps the selected sentence playing');
+    await page.locator('[data-dock-play]').click();await stopped();
+    assert.equal(await page.locator('[data-reading-sentence]').count(),counts[lesson]);
     await page.locator('[data-reading-play="1"]').click();await playing(ctx.window.JPY5_READING_PARAGRAPH_AUDIO[lesson].paragraphs[0].start);
     await page.locator('[data-reading-play="1"]').click();await stopped();
-    await page.locator('[data-reading-mode="translation"]').click();assert.deepEqual(await page.locator('.translation-original ruby').allTextContents(),rubies);
+    await showReadingTranslation(page);assert.deepEqual(await page.locator('.translation-original ruby').allTextContents(),rubies);
     await sentence(first.id).focus();await page.keyboard.press('Enter');await playing(first.start);
     await sentence(other.id).focus();await page.keyboard.press('Space');await playing(other.start);
     const size=()=>page.locator('.translation-original').first().evaluate(el=>getComputedStyle(el).fontSize);
-    const oldSize=await size();await page.locator('#font-up').click();await stopped();assert.notEqual(await size(),oldSize);
-    await page.locator('#furigana-toggle').click();assert.equal(await page.locator('.translation-original rt').count(),0);
+    const oldSize=await size();await openReadingDisplay(page);await page.locator('#font-up').click();
+    assert.equal(await audio.evaluate(a=>a.paused),false,'Text resizing keeps playback');
+    await page.locator('[data-reader-display]').click();assert.notEqual(await size(),oldSize);
+    await page.locator('#furigana-toggle').click();assert.equal(await page.locator('.translation-original rt:visible').count(),0);
     await page.locator('#furigana-toggle').click();
     await sentence(first.id).click();await playing(first.start);
-    await page.locator('[data-reading-mode="vocab"]').click();await stopped();
+    await chooseReadingActivity(page,'vocab');
+    assert.equal(await audio.evaluate(a=>a.paused),false,'Opening the practice pane keeps playback');
+    await page.locator('[data-dock-play]').click();await stopped();
     await page.locator('#reading-vocab-card').click();assert.equal(await page.locator('.reading-card-answer').count(),1);
     await page.locator('[data-vocab-nav="next"]').click();assert.match(await page.locator('#reading-vocab-card > span').innerText(),/^2\s*\//);
-    await page.locator('[data-reading-mode="translation"]').click();
+    await showReadingTranslation(page);
     const longest=playable.reduce((a,b)=>a.text.length>b.text.length?a:b);
     for(const width of [320,390,768,1440]){
       await page.setViewportSize({width,height:900});
@@ -124,7 +130,8 @@ try{
       if(width===390)assert(await sentence(longest.id).evaluate(el=>el.getClientRects().length>1));
       await sentence(first.id).scrollIntoViewIfNeeded();await page.screenshot({path:resolve(out,`${lesson}-${width}.png`)});
     }
-    await page.locator('[data-theme-select]').selectOption('dark');await page.setViewportSize({width:390,height:844});
+    await openReadingTools(page);await page.locator('[data-theme-select]').selectOption('dark');
+    await page.locator('[data-reader-tools]').click();await page.setViewportSize({width:390,height:844});
     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await sentence(first.id).click();await playing(first.start);await sentence(first.id).scrollIntoViewIfNeeded();await page.screenshot({path:resolve(out,`${lesson}-dark-active.png`)});
     await page.locator('.reading-audio-workspace audio[controls]').evaluate(a=>a.play());await stopped();
@@ -134,7 +141,7 @@ try{
     await page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));delete document.hidden});await stopped();
     await sentence(first.id).click();await playing(first.start);await page.goto(`${base}index.html`,{waitUntil:'domcontentloaded'});
     await page.unroute('**/'+timing.src);await page.route('**/'+timing.src,r=>r.abort());
-    await page.goto(`${base}chapter-${lesson}-reading.html`,{waitUntil:'domcontentloaded'});await page.locator('[data-reading-mode="translation"]').click();await sentence(first.id).click();
+    await page.goto(`${base}chapter-${lesson}-reading.html`,{waitUntil:'domcontentloaded'});await showReadingTranslation(page);await sentence(first.id).click();
     await page.waitForFunction(id=>document.querySelector(`[data-reading-sentence="${id}"]`).title.includes('重試'),first.id);
     assert.equal(await baseText(sentence(first.id)),first.text);assert.equal(await sentence(first.id).getAttribute('aria-pressed'),'false');
     await page.unroute('**/'+timing.src);await page.route('**/'+timing.src,serve);await sentence(first.id).click();await playing(first.start);

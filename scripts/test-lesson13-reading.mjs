@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { chooseReadingActivity, toggleReadingFurigana } from "./reading-reader-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -60,8 +61,8 @@ try {
   for (const viewport of [{ width: 1280, height: 900 }, { width: 810, height: 1080 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-13-reading.html`);
-    await page.locator('[data-reading-mode="questions"]').click();
-    assert.equal(await page.locator(".reading-stage-head h2").innerText(), "課本「読む・書く」原題");
+    await chooseReadingActivity(page, "questions");
+    assert.equal(await page.locator("#reading-practice-stage .reading-stage-head h2").innerText(), "課本「読む・書く」原題");
     assert.equal(await page.locator(".textbook-activity-group").count(), 4);
     assert.deepEqual(await page.locator(".textbook-activity-heading h2").allTextContents(), ["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
     assert.equal(await page.locator(".textbook-exercise").count(), 4);
@@ -99,19 +100,19 @@ try {
       assert.equal(await answer.isHidden(), true);
     }
 
-    const rubyCount = await page.locator(".textbook-exercise ruby").count();
+    const rubyCount = await page.locator(".textbook-exercise rt:visible").count();
     assert(rubyCount > 0, "furigana should be available in textbook exercises");
-    assert((await page.locator(".textbook-activity-group").first().locator("ruby").count()) > 0, "furigana should be available in new section 1 text");
+    assert((await page.locator(".textbook-activity-group").first().locator("rt:visible").count()) > 0, "furigana should be available in new section 1 text");
     const savedDraft = `手書きの辞書で調べます。${viewport.width}`;
     const activityDraft = page.locator('[data-textbook-draft="activity-kanji-lookup"]');
     await activityDraft.fill(savedDraft);
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await page.locator(".textbook-exercise ruby").count(), 0, "furigana OFF did not update textbook exercises");
-    assert.equal(await page.locator(".textbook-activity-group").first().locator("ruby").count(), 0, "furigana OFF did not update section 1");
+    await toggleReadingFurigana(page);
+    assert.equal(await page.locator(".textbook-exercise rt:visible").count(), 0, "furigana OFF did not update textbook exercises");
+    assert.equal(await page.locator(".textbook-activity-group").first().locator("rt:visible").count(), 0, "furigana OFF did not update section 1");
     assert.equal(await page.locator('[data-textbook-draft="activity-kanji-lookup"]').inputValue(), savedDraft, "section 1 draft did not survive furigana rerender");
-    await page.locator("#furigana-toggle").click();
-    await page.locator('[data-reading-mode="original"]').click();
-    await page.locator('[data-reading-mode="questions"]').click();
+    await toggleReadingFurigana(page);
+    await chooseReadingActivity(page, "original");
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator('[data-textbook-draft="activity-kanji-lookup"]').inputValue(), savedDraft, "section 1 draft did not survive tab switching");
 
     await page.screenshot({ path: `${artifacts}/questions-${viewport.width}.png`, fullPage: true });
@@ -130,11 +131,11 @@ try {
   }
 
   await page.goto(`${base}/chapter-13-reading.html`);
-  await page.locator('[data-reading-mode="exam"]').click();
+  await chooseReadingActivity(page, "exam");
   assert.equal(await page.locator(".exam-list article").count(), 13, "mock exam question count changed");
   assert.deepEqual(await page.locator(".exam-list input").evaluateAll(inputs => [...new Set(inputs.map(input => input.name))]), Array.from({ length: 13 }, (_, index) => `q${index + 1}`), "mock exam question IDs changed");
   const furigana = page.locator("#furigana-toggle");
-  if ((await furigana.innerText()).includes("OFF")) await furigana.click();
+  if (await furigana.getAttribute("aria-pressed") === "false") await toggleReadingFurigana(page);
   assert(await page.locator(".exam-list rt").count() > 0, "exam keeps furigana for other words");
   assert.equal(await page.locator(".exam-list rt").filter({hasText:"つきぎめ"}).count(), 0, "exam ruby must not reveal the tested reading");
   const choices = () => page.locator(".exam-list input").evaluateAll(inputs => inputs.map(input => input.value));
@@ -144,12 +145,13 @@ try {
   const firstAnswer = page.locator('input[name="q1"][value="2"]');
   await firstAnswer.check();
   await page.reload();
+  await chooseReadingActivity(page, "exam");
   assert(await firstAnswer.isChecked(), "a saved answer must retain its original option index");
   assert.deepEqual(await choices(), optionOrder, "option order must survive reload");
   for(const [index,question] of data.questions.entries())await page.locator(`input[name="${question.id}"][value="${index===0?(question.answer+1)%question.options.length:question.answer}"]`).check();
   await page.locator("#submit-reading-exam").click();
   assert.equal(await page.locator(".reading-result strong").innerText(),"12 / 13","mock exam scoring changed");
-  await page.locator("#furigana-toggle").click();
+  await toggleReadingFurigana(page);
   assert.equal(await page.locator(".reading-result strong").innerText(), "12 / 13", "furigana toggle must keep the submitted score");
   assert.equal(await page.locator("#submit-reading-exam").count(), 0);
   await page.locator("#restart-reading-exam").click();

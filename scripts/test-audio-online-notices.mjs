@@ -1,8 +1,10 @@
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,sep,extname} from 'node:path';
+import {showReadingTranslation,showReadingWorkspace} from './reading-reader-test-helpers.mjs';
 const {chromium}=createRequire(import.meta.url)('playwright'),root=process.cwd();
 const server=createServer(async(req,res)=>{try{const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);if(!path.startsWith(root+sep)||path.includes(sep+'.git'+sep))return res.writeHead(403).end();res.setHeader('Content-Type',({'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json'})[extname(path)]||'application/octet-stream');res.end(await readFile(path));}catch{res.writeHead(404).end()}});
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
@@ -14,10 +16,19 @@ try{
  for(let lesson=13;lesson<=20;lesson++)for(const module of ['reading','textbook']){
   await page.goto(base+`chapter-${lesson}-${module}.html`);await one();
   const src=await card().locator('audio[controls]').getAttribute('src');assert(src.startsWith('assets/audio/'));
-  if(lesson>13){assert((await card().innerText()).includes('音訊來源：ttrw.jp；由本站 GitHub Pages 提供播放。'));assert(!(await card().innerText()).includes('離線模式不保證'));}
+  if(lesson>13){
+   const attribution=await page.locator(module==='reading'?'.reader-source-dialog':'.conversation-shell .source-note').textContent();
+   assert(attribution.includes('ttrw.jp')&&attribution.includes('GitHub Pages'));
+   assert(!attribution.includes('離線模式不保證'));
+  }
   assert.equal(await card().locator('audio').count(),module==='reading'?2:1);
   for(let i=0;i<3;i++){
-   for(const mode of module==='reading'?['translation','original']:['translation','dialogue','focus'])await page.locator(`[data-${module==='reading'?'reading-mode':'mode'}="${mode}"]`).click();
+   if(module==='reading'){
+    await showReadingTranslation(page);
+    await showReadingWorkspace(page,'practice');
+    await showReadingWorkspace(page,'original');
+    await page.locator('[data-reader-translation]').click();
+   }else for(const mode of ['translation','dialogue','focus'])await chooseListeningMode(page, mode);
    await page.evaluate(()=>{const a=document.querySelector('.reading-audio-workspace audio[controls],#lesson-audio');window.JPY5PlaybackSpeed.attach(a.closest('.reading-audio-workspace')?[a,document.querySelector('[data-reading-paragraph-audio]')]:[a]);});await one();
   }
   // Existing duplicate labels and reparented notices are normalized, rather

@@ -1,4 +1,6 @@
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 // Run with Playwright installed (NODE_PATH can point at the Codex bundled node_modules).
+import { chooseReadingActivity, openReadingDisplay, toggleReadingFurigana } from "./reading-reader-test-helpers.mjs";
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
@@ -15,13 +17,13 @@ page.on('pageerror',e=>errors.push(e.message));
 const go=async file=>{await page.goto(`${base}/${file}`);await page.waitForLoadState('domcontentloaded');};
 const state=key=>page.evaluate(key=>JSON.parse(localStorage.getItem('jpy5.chapter18.'+key)),key);
 const setState=(key,value)=>page.evaluate(({key,value})=>localStorage.setItem('jpy5.chapter18.'+key,JSON.stringify(value)),{key,value});
-const mode=m=>page.locator(`[data-reading-mode="${m}"]`).click();
+const mode=m=>chooseReadingActivity(page, m);
 const visibleText=locator=>locator.evaluate(node=>{const copy=node.cloneNode(true);copy.querySelectorAll('rt').forEach(rt=>rt.remove());return copy.textContent});
 try{
   await go('chapter-18-reading.html');await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));await page.waitForTimeout(750);await page.waitForLoadState('domcontentloaded');
   await page.evaluate(()=>localStorage.setItem('jpy5.chapter17.reading',JSON.stringify({sentinel:'unchanged'})));
-  await setState('reading',{mode:'source',sourceNotes:{'source-1':'舊教材草稿'},sourceResponses:{},textbookDrafts:{},answered:{},wrong:[],examAnswers:{},attempts:[],questionResults:{},vocabIndex:0,vocabFlipped:false,font:1,furigana:true});await page.reload();
-  assert.equal(await page.locator('[data-reading-mode="questions"]').evaluate(button=>button.classList.contains('active')),true,'old source mode did not migrate to Reading questions');
+  await setState('reading',{mode:'source',sourceNotes:{'source-1':'舊教材草稿'},sourceResponses:{},textbookDrafts:{},answered:{},wrong:[],examAnswers:{},attempts:[],questionResults:{},vocabIndex:0,vocabFlipped:false,font:1,furigana:true});await go("chapter-18-reading.html?mode=source");
+  assert.equal(await page.locator('[data-reading-mode="questions"]').getAttribute("aria-pressed"),"true",'old source mode did not migrate to Reading questions');
   assert.deepEqual(await page.locator('.ch14-textbook-section>header h2').evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll('rt').forEach(rt=>rt.remove());return copy.textContent.trim()})),['1. 考えてみよう','3. 確かめよう','4. 考えよう・話そう','5. チャレンジしよう']);
   assert.equal(await page.locator('.ch14-official-answer:not([hidden])').count(),0);assert.equal(await page.locator('.ch14-model-answer:not([hidden])').count(),0);
   assert.equal(await page.locator('[data-official-toggle]').first().innerText(),'課本官方答案 / 課本解答');
@@ -33,8 +35,8 @@ try{
   await page.locator('[data-official-toggle="source-4"]').click();assert.match(await visibleText(page.locator('[data-official-answer="source-4"]')),/① A.*② A.*③ B.*④ B.*⑤ B.*⑥ A.*⑦ B.*⑧ B/s);
   await page.locator('[data-official-toggle="source-5"]').click();assert.match(await visibleText(page.locator('[data-official-answer="source-5"]')),/b\. 彼にとっては価値を感じるものだったから/);assert(await page.locator('[data-source-choice="source-5"][value="0"]').isChecked(),'reveal overwrote learner selection');
   await page.locator('[data-model-toggle="think-collecting"]').click();assert.match(await page.locator('[data-model-answer="think-collecting"]').innerText(),/參考回答例（非課本官方答案）/);
-  await page.locator('#furigana-toggle').click();assert.equal(await page.locator('[data-textbook-draft="think-collecting"]').inputValue(),'切手を集めています。');assert(await page.locator('[data-source-class="source-4"][data-source-index="0"][data-source-value="A"]').evaluate(button=>button.classList.contains('selected')));assert(await page.locator('[data-source-choice="source-5"][value="0"]').isChecked());
-  await mode('practice');await mode('questions');assert.equal(await page.locator('[data-textbook-draft="challenge-scenario"]').inputValue(),'僕：これ？');await page.reload();assert.equal(await page.locator('[data-source-note="source-1"]').inputValue(),'教材原題の下書き');assert.equal(await page.locator('[data-textbook-draft="think-collecting"]').inputValue(),'切手を集めています。');
+  await toggleReadingFurigana(page);assert.equal(await page.locator('[data-textbook-draft="think-collecting"]').inputValue(),'切手を集めています。');assert(await page.locator('[data-source-class="source-4"][data-source-index="0"][data-source-value="A"]').evaluate(button=>button.classList.contains('selected')));assert(await page.locator('[data-source-choice="source-5"][value="0"]').isChecked());
+  await mode('practice');await mode('questions');assert.equal(await page.locator('[data-textbook-draft="challenge-scenario"]').inputValue(),'僕：これ？');await page.reload();await mode('questions');assert.equal(await page.locator('[data-source-note="source-1"]').inputValue(),'教材原題の下書き');assert.equal(await page.locator('[data-textbook-draft="think-collecting"]').inputValue(),'切手を集めています。');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'Reading questions overflow 1280px');
   assert.equal(Object.keys((await state('reading')).answered).length,0);
   await mode('exam');
@@ -42,13 +44,13 @@ try{
   await page.locator(`input[name="${qs[0].id}"][value="${qs[0].answer}"]`).check();
   await page.locator(`input[name="${qs[1].id}"][value="${qs[1].answer}"]`).check();
   await mode('original');await mode('exam');assert(await page.locator(`input[name="${qs[0].id}"][value="${qs[0].answer}"]`).isChecked());
-  await page.locator('#furigana-toggle').click();await page.locator('#font-up').click();
-  await page.reload();assert(await page.locator(`input[name="${qs[1].id}"][value="${qs[1].answer}"]`).isChecked());
+  await toggleReadingFurigana(page);await (await openReadingDisplay(page)).locator('#font-up').click();
+  await page.reload();await mode('exam');assert(await page.locator(`input[name="${qs[1].id}"][value="${qs[1].answer}"]`).isChecked());
   assert.equal((await state('reading')).sourceNotes['source-1'],'教材原題の下書き');
   await page.locator('#submit-reading-exam').click();assert.equal((await state('reading')).attempts.length,0,'partial exam submitted');
   for(const [i,q] of qs.entries())await page.locator(`input[name="${q.id}"][value="${i===0?(q.answer+1)%4:q.answer}"]`).check();
   await page.locator('#submit-reading-exam').click();let progress=await state('reading');assert.equal(progress.attempts.at(-1).score,12);assert(progress.wrong.includes(qs[0].id));assert.equal(Object.keys(progress.examAnswers).length,qs.length);assert.equal(await page.locator(".exam-list input:enabled").count(),0);
-  await mode('mistakes');await page.locator('.mistake-list details summary').click();assert.deepEqual((await state('reading')).answered,progress.answered,'answer reveal changed mastery');
+  await mode('mistakes');await page.locator('.mistake-list details summary').filter({hasText:'查看答案與原文依據'}).click();assert.deepEqual((await state('reading')).answered,progress.answered,'answer reveal changed mastery');
   await page.locator(`[data-review-question="${qs[0].id}"]`).click();await page.locator(`[data-q="${qs[0].id}"][data-option="${qs[0].answer}"]`).click();progress=await state('reading');assert(!progress.wrong.includes(qs[0].id));assert.equal(progress.answered[qs[0].id],qs[0].answer);
   // A later exam mistake replaces earlier mastery; later correct exam clears it.
   await mode('exam');await page.locator('#restart-reading-exam').click();for(const q of qs)await page.locator(`input[name="${q.id}"][value="${q.id===qs[0].id?(q.answer+1)%4:q.answer}"]`).check();await page.locator('#submit-reading-exam').click();progress=await state('reading');assert.equal(progress.answered[qs[0].id],(qs[0].answer+1)%4);assert(progress.wrong.includes(qs[0].id));
@@ -61,7 +63,7 @@ try{
   assert.equal(await page.locator('[data-prompt-note="listen-2"]').inputValue(),'舊內容筆記');assert.equal(await page.locator('[data-expression-note="0-1"]').inputValue(),'舊表現筆記');
   await page.locator('[data-prompt-note="listen-1"]').fill('聞いた証拠のメモ');await page.locator('[data-expression-note="0-0"]').fill('語気のメモ');await page.locator('[data-answer-toggle="listen-1"]').click();
   assert.match(await visibleText(page.locator('[data-answer-panel="listen-1"]')),/ワットさん.*食器が多すぎること/s);assert.equal(await page.locator('[data-prompt-note="listen-1"]').inputValue(),'聞いた証拠のメモ','answer reveal overwrote learner note');
-  await page.locator('[data-mode="dialogue"]').click();assert.equal(await page.locator('.dialogue-row').count(),20);assert.equal(await page.locator('.verified-answer').count(),13);assert.equal(await page.locator('.dialogue-row-actions [data-listen-target]').count(),13);assert.equal(await page.locator('.dialogue-row p [data-listen-target]').count(),0,'replay button is inline in dialogue text');
+  await chooseListeningMode(page, "dialogue");assert.equal(await page.locator('.dialogue-row').count(),20);assert.equal(await page.locator('.verified-answer').count(),13);assert.equal(await page.locator('.dialogue-row-actions [data-listen-target]').count(),13);assert.equal(await page.locator('.dialogue-row p [data-listen-target]').count(),0,'replay button is inline in dialogue text');
   assert.equal(await page.locator('[data-answer-span="3"]').locator('xpath=ancestor::article[1]').locator('.dialogue-row-actions [data-listen-target]').count(),2);assert.equal(await page.locator('[data-answer-span="5"]').locator('xpath=ancestor::article[1]').locator('.dialogue-row-actions [data-listen-target]').count(),2);assert.equal(await page.locator('[data-answer-span="7"]').locator('xpath=ancestor::article[1]').locator('.dialogue-row-actions [data-listen-target]').count(),3);
   const targets=await page.evaluate(()=>window.JPY5_CONVERSATION.listeningTargets.map(({id,answer,start,end})=>({id,answer,start,end})));
   for(const target of targets)assert.equal((await visibleText(page.locator(`[data-answer-span="${target.id}"]`))).trim(),target.answer);
@@ -69,12 +71,12 @@ try{
   await page.locator('[data-listen-target="1"]').first().click();assert(Math.abs((await page.locator('#lesson-audio').evaluate(audio=>audio.currentTime))-targets[0].start)<.03);
   await page.locator('[data-listen-target="2"]').first().click();await page.locator('#lesson-audio').evaluate((audio,time)=>{audio.currentTime=time;audio.dispatchEvent(new Event('timeupdate'))},targets[0].end);assert.equal(await page.locator('#lesson-audio').getAttribute('data-pauses'),'0','stale first replay stopped second target');
   await page.locator('#lesson-audio').evaluate((audio,time)=>{audio.currentTime=time+.1;audio.dispatchEvent(new Event('timeupdate'))},targets[1].end);assert.equal(await page.locator('#lesson-audio').getAttribute('data-pauses'),'1');
-  await page.locator('[data-mode="blanks"]').click();assert.equal(await page.locator('[data-blank-draft]').count(),13);assert.equal(await page.locator('[data-blank-draft="1"]').inputValue(),'舊空欄草稿');assert.equal(await page.locator('[data-legacy-activity-note="repeat"]').inputValue(),'舊版もう一度聞こう筆記');await page.locator('[data-blank-draft="13"]').fill('私の答案');await page.locator('[data-answer-toggle="blank-13"]').click();assert.equal(await page.locator('[data-blank-draft="13"]').inputValue(),'私の答案');
-  await page.locator('[data-mode="activities"]').click();assert.deepEqual(await page.locator('.textbook-activity-card>header h2').allTextContents(),['1. やってみよう','4. 言ってみよう','5. 練習しよう','6. チャレンジしよう']);assert.equal(await page.locator('[data-activity-note]').count(),12);assert.equal(await page.locator('[data-legacy-activity-note="say"]').inputValue(),'舊版言ってみよう筆記');assert.equal(await page.locator('[data-legacy-activity-note="practice"]').inputValue(),'舊版練習しよう筆記');assert.equal(await page.locator('[data-activity-note="activity-6"]').inputValue(),'舊版チャレンジ筆記');assert.equal(await page.locator('[data-activity-note="activity-1-2"]').inputValue(),'舊活動草稿');await page.locator('[data-activity-note="practice-1"]').fill('会話の練習メモ');assert.equal(await page.locator('.reference-answer:not([hidden])').count(),0);
+  await chooseListeningMode(page, "blanks");assert.equal(await page.locator('[data-blank-draft]').count(),13);assert.equal(await page.locator('[data-blank-draft="1"]').inputValue(),'舊空欄草稿');assert.equal(await page.locator('[data-legacy-activity-note="repeat"]').inputValue(),'舊版もう一度聞こう筆記');await page.locator('[data-blank-draft="13"]').fill('私の答案');await page.locator('[data-answer-toggle="blank-13"]').click();assert.equal(await page.locator('[data-blank-draft="13"]').inputValue(),'私の答案');
+  await chooseListeningMode(page, "activities");assert.deepEqual(await page.locator('.textbook-activity-card>header h2').allTextContents(),['1. やってみよう','4. 言ってみよう','5. 練習しよう','6. チャレンジしよう']);assert.equal(await page.locator('[data-activity-note]').count(),12);assert.equal(await page.locator('[data-legacy-activity-note="say"]').inputValue(),'舊版言ってみよう筆記');assert.equal(await page.locator('[data-legacy-activity-note="practice"]').inputValue(),'舊版練習しよう筆記');assert.equal(await page.locator('[data-activity-note="activity-6"]').inputValue(),'舊版チャレンジ筆記');assert.equal(await page.locator('[data-activity-note="activity-1-2"]').inputValue(),'舊活動草稿');await page.locator('[data-activity-note="practice-1"]').fill('会話の練習メモ');assert.equal(await page.locator('.reference-answer:not([hidden])').count(),0);
   await page.locator('#furigana-toggle').click();assert.equal(await page.locator('[data-activity-note="practice-1"]').inputValue(),'会話の練習メモ');await page.reload();
   let listening=await state('conversation');assert.equal(listening.drafts['13'],'私の答案');assert.equal(listening.promptNotes['listen-1'],'聞いた証拠のメモ');assert.equal(listening.expressionNotes['0-0'],'語気のメモ');assert.equal(listening.activityNotes['practice-1'],'会話の練習メモ');assert.deepEqual([listening.activityNotes.repeat,listening.activityNotes.say,listening.activityNotes.practice,listening.activityNotes.challenge],['舊版もう一度聞こう筆記','舊版言ってみよう筆記','舊版練習しよう筆記','舊版チャレンジ筆記']);assert.equal(listening.activityNotes['activity-6'],'舊版チャレンジ筆記');assert.equal(listening.listenCount,7);
   await page.locator('[data-activity-note="activity-6"]').fill('新版チャレンジ筆記');await page.reload();assert.equal(await page.locator('[data-activity-note="activity-6"]').inputValue(),'新版チャレンジ筆記','legacy challenge overwrote a newer note');listening=await state('conversation');assert.equal(listening.activityNotes.challenge,'舊版チャレンジ筆記');assert.equal(listening.activityNotes['activity-6'],'新版チャレンジ筆記');
-  page.once('dialog',d=>d.accept());await page.locator('#reset-conversation').click();assert.equal(await state('conversation'),null);assert.equal((await state('reading')).attempts.length,3);
+  page.once('dialog',d=>d.accept());await page.locator('.listening-settings > summary').click();await page.locator('#reset-conversation').click();assert.equal(await state('conversation'),null);assert.equal((await state('reading')).attempts.length,3);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('jpy5.chapter17.reading')).sentinel),'unchanged');
   await go('chapter-18-quiz.html');const gqs=await page.evaluate(()=>window.JPY5_DATA.questions);
   await setState('quiz.lastWrong',[gqs[0].id,gqs[4].id]);await setState('quiz.starred',['nichigainai-1']);await page.reload();
@@ -99,13 +101,14 @@ try{
       if(['','notes','vocabulary'].includes(module))await page.screenshot({path:`${artifacts}/${module||'hub'}-${viewport.width}.png`});
       if(module==='notes'){assert.equal(await page.locator('.grammar-card').count(),8);await page.locator('[data-extra-id="monoda"]').click();assert(await page.locator('dialog[open]').isVisible());await page.locator('[data-extra-close]').first().click();}
       if(module==='reading'){await mode('questions');await page.screenshot({path:`${artifacts}/reading-textbook-${viewport.width}.png`,fullPage:true});await mode('practice');await page.screenshot({path:`${artifacts}/reading-practice-${viewport.width}.png`,fullPage:true});await mode('exam');}
-      if(module==='textbook'){await page.locator('[data-mode="blanks"]').click();await page.screenshot({path:`${artifacts}/listening-${viewport.width}.png`,fullPage:true});}
+      if(module==='textbook'){await chooseListeningMode(page, "blanks");await page.screenshot({path:`${artifacts}/listening-${viewport.width}.png`,fullPage:true});}
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`${module} mode overflows ${viewport.width}px`);
     }
   }
   await page.evaluate(()=>navigator.serviceWorker.ready);
   await page.reload();
   assert(await page.evaluate(()=>Boolean(navigator.serviceWorker.controller)),'service worker did not take control');
+  if (!await page.locator('.pwa-status').isVisible()) await page.locator('.site-utilities > summary').click();
   await page.locator('.pwa-status').click();
   await page.locator('[data-offline-download]').click();
   await page.waitForFunction(() => document.querySelector('.pwa-status')?.dataset.state === 'ready', null, {timeout:60000});
@@ -115,7 +118,7 @@ try{
     await go(`chapter-18${module?'-'+module:''}.html`);
     assert.match(await page.title(),/第\s*18\s*課/);
     if(module==='reading'){await mode('practice');assert.equal(await page.locator('[data-question]').count(),13);}
-    if(module==='textbook'){await page.locator('[data-mode="blanks"]').click();assert.equal(await page.locator('[data-blank-draft]').count(),13);}
+    if(module==='textbook'){await chooseListeningMode(page, "blanks");assert.equal(await page.locator('[data-blank-draft]').count(),13);}
   }
   const audit=await page.evaluate(async()=>{const response=await fetch('LESSON18_SOURCE_AUDIT.md');return {ok:response.ok,text:await response.text()};});
   assert(audit.ok&&audit.text.includes('Lesson 18 source audit'),'source audit is unavailable offline');

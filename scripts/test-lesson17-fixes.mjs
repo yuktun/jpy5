@@ -70,7 +70,8 @@ for(const file of lesson17Files){
   assert.doesNotMatch(html,/進度只儲存在|均儲存在本機|裝置內自動保存|裝置內儲存進度/,`${file}: stale persistence wording`);
   for(const match of html.matchAll(/(?:src|href)="(assets\/[^"?#]+)/g))await stat(`${root}/${match[1]}`);
 }
-for(const file of ["chapter-17-notes.html","chapter-17-vocabulary.html","chapter-17-reading.html","chapter-17-textbook.html","chapter-17-review.html"])assert.match(await source(file),/chapter-16-/,`${file}: Lesson 16 missing from fallback navigation`);
+for(const file of ["chapter-17-notes.html","chapter-17-vocabulary.html","chapter-17-textbook.html","chapter-17-review.html"])assert.match(await source(file),/chapter-16-/,`${file}: Lesson 16 missing from fallback navigation`);
+assert.match(await source("chapter-17-reading.html"),/data-reader-lesson-menu/);
 
 for(const common of ["assets/common.js","assets/ch14-common.js","assets/ch15-common.js","assets/ch16-common.js","assets/ch17-common.js"]){const text=await source(common);assert.match(text,/hour>=18\|\|hour<6/);assert.match(text,/\[13,14,15,16,17,18\]/);}
 console.log("Lesson 17 counts, source labels, question integrity, persistence, navigation, and verified-listening safeguards passed.");

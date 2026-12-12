@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -72,7 +73,7 @@ try {
       });
     }
     await page.goto(`http://127.0.0.1:${server.address().port}/chapter-${lesson.number}-textbook.html`, { waitUntil: native ? "domcontentloaded" : "load" });
-    await page.locator('[data-mode="focus"]').click();
+    await chooseListeningMode(page, "focus");
     const audio = page.locator("#lesson-audio");
     const button = id => page.locator(`#conversation-stage [data-listen="${id}"], #conversation-stage [data-listen-target="${id}"]`).first();
     for (const range of lesson.targets) {

@@ -36,7 +36,7 @@ const instant = async where => { await page.evaluate(where => {
 // textbook exercises and L17's appendix, after removing only our enhancement.
 const content = () => page.locator('main').evaluate(node => {
   const copy = node.cloneNode(true);
-  copy.querySelectorAll('.ch14-examples-toggle').forEach(node => node.remove());
+  copy.querySelectorAll('.ch14-examples-toggle, .book-notes-index').forEach(node => node.remove());
   copy.querySelectorAll('.ch14-examples-rest').forEach(node => node.replaceWith(...node.childNodes));
   copy.querySelectorAll('[data-grammar-id]').forEach(card => {
     card.removeAttribute('data-grammar-id');
@@ -45,7 +45,6 @@ const content = () => page.locator('main').evaluate(node => {
   });
   return copy.innerHTML;
 });
-const geometry = () => cards().evaluateAll(nodes => nodes.map(node => ({ width: node.offsetWidth, height: node.offsetHeight })));
 const tapVisible = async locator => {
   const box = await locator.boundingBox();
   assert(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height + 1, `target visible before touch: ${locator} ${JSON.stringify(box)} at ${JSON.stringify(page.viewportSize())}`);
@@ -88,13 +87,17 @@ try {
       await page.route(assetRoute, route => route.abort());
       await page.goto(url);
       await page.locator('.lesson-quick-switcher').waitFor();
-      const baseline = await content(), desktopCards = await geometry();
+      const baseline = await content();
       original ??= baseline;
       await page.unroute(assetRoute);
       await page.reload();
       await trigger.waitFor({ state: 'attached' });
       assert.equal(await content(), baseline, `lesson ${lesson}: full source content preserved at ${width}px`);
-      assert.deepEqual(await geometry(), desktopCards, `lesson ${lesson}: desktop geometry preserved at ${width}px`);
+      const index = page.locator('.book-notes-index');
+      assert.equal(await index.locator('.book-notes-index-link').count(), patternCount);
+      const menu = await index.boundingBox(), card = await cards().first().boundingBox();
+      assert(menu.width >= 150 && card.x > menu.x + menu.width, `lesson ${lesson}: desktop index and notes have separate columns at ${width}px`);
+      assert.equal(await index.evaluate(node => getComputedStyle(node).position), 'sticky');
       assert.equal(await cards().locator('.examples-list .example:visible').count(), exampleCount);
       assert.equal(await trigger.isVisible(), false);
     }
@@ -211,8 +214,8 @@ try {
         assert.equal(await page.locator('#grammar-extra-dialog').isVisible(), false);
       }
       await instant(0);
-      assert.equal(await page.locator('.lesson-quick-sections a').count(), 8);
-      assert.equal(await page.locator('.lesson-select').isVisible(), true);
+      assert.equal(await page.locator('.lesson-quick-sections a').count(), 5);
+      assert.equal(await page.locator('.book-lesson-picker > summary').isVisible(), true);
     }
     console.log(`Lesson ${lesson}: ${patternCount} patterns/${exampleCount} examples; mobile 320/390/680, desktop 681/1280; content, geometry, touch, focus, modal and scroll passed (${engine}).`);
   }
@@ -226,7 +229,7 @@ try {
   assert.equal(await page.locator(`#${teacherId}`).evaluate(node => node.closest('details').open), false, 'teacher disclosure retains closed default');
   assert.equal(await trigger.count(), 1);
   // Cached pilot HTML with v1 references keeps the same Lesson 14 heading IDs.
-  await page.route('**/chapter-14-notes.html', async route => route.fulfill({ contentType: 'text/html', body: (await readFile('chapter-14-notes.html', 'utf8')).replaceAll('notes-mobile.css?v=2', 'notes-mobile.css?v=1').replaceAll('notes-mobile.js?v=2', 'notes-mobile.js?v=1') }));
+  await page.route('**/chapter-14-notes.html', async route => route.fulfill({ contentType: 'text/html', body: (await readFile('chapter-14-notes.html', 'utf8')).replaceAll('notes-mobile.css?v=2', 'notes-mobile.css?v=1').replaceAll('notes-mobile.js?v=book1', 'notes-mobile.js?v=1') }));
   await page.goto(`${base}chapter-14-notes.html`);
   await page.locator('#ch14-grammar-sai').waitFor();
   await page.unroute('**/chapter-14-notes.html');
@@ -236,6 +239,7 @@ try {
   const snapshotNotes = () => {
     const main = document.querySelector('main').cloneNode(true);
     main.querySelector('#grammar-dictogloss')?.remove();
+    main.querySelectorAll('.internet-required').forEach(notice => notice.remove());
     return main.innerHTML;
   };
   for (const mutation of [

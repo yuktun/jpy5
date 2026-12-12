@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
+import { openReadingTools } from "./reading-reader-test-helpers.mjs";
 import { createServer } from "node:http";
 import { mkdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import vm from "node:vm";
 import { chromium } from "playwright";
+import { lessons as lessonTitles } from "./study-navigation-template.mjs";
 import { applySnapshot, mergeSnapshots, snapshotFromStorage, syncableKey } from "../assets/firebase-sync.mjs";
 
 const visitKey = "jpy5-navigation-last-visit-v1";
+const sizeKey = "jpy5-navigation-text-size-v1";
 const visit = { version: 1, lesson: 19, module: "reading", visitedAt: "2026-11-15T04:00:00.000Z" };
 const savedVisit = JSON.stringify(visit);
 const progressKey = "jpy5.chapter19.reading";
@@ -18,6 +21,7 @@ const storage = {
   setItem: (key, value) => localData.set(key, value)
 };
 assert.equal(syncableKey(visitKey), false);
+assert.equal(syncableKey(sizeKey), false);
 assert.deepEqual(snapshotFromStorage(storage), { [progressKey]: '{"score":1}' });
 assert.deepEqual(mergeSnapshots({ [visitKey]: savedVisit }, { [visitKey]: "incoming" }), {});
 applySnapshot({ [visitKey]: "incoming", [progressKey]: '{"score":2}' }, storage);
@@ -34,9 +38,12 @@ const readerPath = post => `article-${post.slug}.html`;
 const sortedPosts = [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug, "en"));
 const topicLabels = { grammar: "文法詞彙", conversation: "會話聆聽", reading: "閱讀理解", writing: "寫作練習", study: "學習方法" };
 const modules = [
-  ["vocabulary", "詞彙"], ["notes", "文法"], ["reading", "閱讀"], ["textbook", "聆聽"],
-  ["review", "複習"], ["flashcards", "文法記憶卡"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]
+  ["vocabulary", "生字"], ["notes", "文法"], ["reading", "閱讀"], ["textbook", "聽力"],
+  ["review", "練習"], ["flashcards", "記憶卡"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]
 ];
+const sections = modules.slice(0, 5);
+const groupOf = { flashcards: "notes", quiz: "review", history: "review" };
+const secondaryOf = { notes: ["notes", "flashcards"], review: ["review", "quiz", "history"] };
 assert.equal(slugs.length, new Set(slugs).size);
 assert(posts.length >= 3);
 for (const post of posts) {
@@ -94,6 +101,24 @@ async function storedVisit(page) {
 async function setVisit(page, value) {
   await page.evaluate(({ key, value }) => localStorage.setItem(key, value), { key: visitKey, value });
 }
+async function waitForVisit(page, lesson, module) {
+  await page.waitForFunction(({ key, lesson, module }) => {
+    const visit = JSON.parse(localStorage.getItem(key));
+    return visit?.lesson === lesson && visit?.module === module;
+  }, { key: visitKey, lesson, module });
+}
+async function assertClassUpdate(page) {
+  const update = page.getByRole("region", { name: "課堂更新" });
+  assert.equal(await update.locator("time").getAttribute("datetime"), "2026-12-12");
+  assert.equal(await update.locator("time").innerText(), "12 Dec 2026");
+  assert.deepEqual(await update.locator("dt").allInnerTexts(), ["課堂進度", "宿題"]);
+  assert.deepEqual(
+    (await update.locator("dd").allInnerTexts()).map(text => text.replace(/\s+/g, " ")),
+    ["第 15 課・文法③ ～に関する／に関して", "第 2 頁"]
+  );
+  assert(await update.evaluate(node => node.previousElementSibling.matches(".study-entry")
+    && node.nextElementSibling.getAttribute("aria-labelledby") === "latest-heading"));
+}
 async function selectTheme(page, theme) {
   const summary = page.locator(".site-utilities:not([open]) > summary");
   if (await summary.count()) await summary.click();
@@ -114,22 +139,32 @@ try {
   const expectedSiteLinks = ["index.html", "index.html#lessons", "articles.html"];
   const quickLinks = page.locator(".lesson-quick-sections a");
   const switcher = page.locator(".lesson-quick-switcher");
-  const classHint = page.locator("[data-home-lesson-hint]");
-  const classLinks = modules.map(([module]) => navigation.routes[classLesson][module]);
+  const lessonPicker = page.locator(".book-lesson-picker");
+  const lessonTitle = page.locator("[data-home-lesson-title]");
+  const classLinks = sections.map(([module]) => navigation.routes[classLesson][module]);
+  const selectedHub = page.locator("[data-selected-hub]");
+
+  async function chooseStudyLesson(lesson, expected) {
+    await lessonPicker.locator("summary").click();
+    const link = lessonPicker.locator(`[data-lesson-target="${lesson}"]`);
+    await page.waitForFunction(({ lesson, expected }) => document.querySelector(`[data-lesson-target="${lesson}"]`)?.getAttribute("href") === expected, { lesson, expected });
+    await link.click();
+    await page.waitForURL(base + expected);
+  }
 
   async function assertClassChoice() {
     await page.waitForFunction(() => !document.querySelector("[data-home-lesson-picker] select").disabled);
     assert.equal(await picker.inputValue(), String(classLesson));
-    assert.equal(await classHint.innerText(), `課堂進度・第 ${classLesson} 課`);
+    assert.equal(await lessonTitle.innerText(), lessonTitles[classLesson]);
     assert.deepEqual(await links(chapterLinks), classLinks);
     assert.equal(await page.locator("[data-selected-hub]").getAttribute("href"), classHub);
   }
 
   await home(page);
   await assertClassChoice();
-  assert.equal(await resume.getAttribute("href"), classHub);
-  assert.match(await resume.innerText(), /開始學習/);
-  assert.match(await page.locator("[data-last-visit-description]").innerText(), /跟隨課堂進度/);
+  await assertClassUpdate(page);
+  assert.equal(await selectedHub.getAttribute("href"), classHub);
+  assert.equal(await resume.isVisible(), false);
   assert.deepEqual(await links(siteLinks), expectedSiteLinks);
   assert.deepEqual(await links(page.locator("#lessons li a")), Object.values(navigation.hubs));
   assert.equal(await storedVisit(page), null);
@@ -137,25 +172,29 @@ try {
   for (const lesson of navigation.lessons) {
     await picker.selectOption(String(lesson));
     assert.equal(page.url(), base + "index.html");
-    assert.equal(await classHint.isVisible(), lesson === classLesson);
-    assert.deepEqual(await links(chapterLinks), modules.map(([module]) => navigation.routes[lesson][module]));
-    assert.deepEqual(await chapterLinks.evaluateAll(nodes => nodes.map(node => node.lastChild.textContent.trim())), modules.map(([, label]) => label));
+    assert.equal(await lessonTitle.innerText(), lessonTitles[lesson]);
+    assert.deepEqual(await links(chapterLinks), sections.map(([module]) => navigation.routes[lesson][module]));
+    assert.deepEqual(await chapterLinks.evaluateAll(nodes => nodes.map(node => [...node.childNodes].find(child => child.nodeType === Node.TEXT_NODE).textContent.trim())), sections.map(([, label]) => label));
     assert.equal(await page.locator("[data-selected-hub]").getAttribute("href"), navigation.hubs[lesson]);
+    await assertClassUpdate(page);
   }
   assert.equal(await storedVisit(page), null, "changing the lesson picker must not create a visit");
-  await chapterLinks.filter({ hasText: "測驗紀錄" }).click();
+  await chapterLinks.filter({ hasText: "練習" }).click();
+  await page.locator(".book-secondary-nav").getByRole("link", { name: "測驗紀錄" }).click();
   await page.waitForURL(base + "chapter-20-history.html");
   await switcher.waitFor();
+  await waitForVisit(page, 20, "history");
   const first = await storedVisit(page);
   assert.deepEqual(first, { version: 1, lesson: 20, module: "history", visitedAt: new Date(first.visitedAt).toISOString() });
-  await switcher.locator("select").selectOption("17");
-  await page.waitForURL(base + "chapter-17-history.html");
-  await currentActivity.waitFor();
-  assert.equal(await currentActivity.innerText(), "測驗紀錄");
+  await chooseStudyLesson(17, "chapter-17-history.html");
+  await waitForVisit(page, 17, "history");
+  assert.equal(await page.locator(".book-secondary-nav [aria-current=page]").innerText(), "測驗紀錄");
+  await page.locator(".book-study-header .site-utilities > summary").click();
   await siteLinks.first().click();
   await resume.filter({ hasText: "繼續上次開啟的頁面" }).waitFor();
   await assertClassChoice();
   assert.equal(await resume.getAttribute("href"), "chapter-17-history.html");
+  assert.match(await resume.innerText(), /第 17 課・測驗紀錄/);
   const beforeArticles = await storedVisit(page);
   await picker.selectOption("19");
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
@@ -178,18 +217,31 @@ try {
   assert.deepEqual(await storedVisit(page), beforeArticles);
 
   for (const lesson of navigation.lessons) {
-    const expected = modules.map(([module]) => navigation.routes[lesson][module]);
-    for (const [module, label] of modules) {
+    const expected = sections.map(([module]) => navigation.routes[lesson][module]);
+    for (const [module] of modules) {
       await goto(page, navigation.routes[lesson][module]);
-      await currentActivity.waitFor();
+      await waitForVisit(page, lesson, module);
+      if (module === "reading") {
+        assert.equal(await switcher.count(), 0);
+        assert.equal(await page.locator(".reader-course-link").getAttribute("href"), "index.html#lessons");
+        assert.deepEqual(await links(page.locator(".reader-sections a")), expected);
+        assert.equal(await page.locator(".reader-sections [aria-current=page]").getAttribute("href"), navigation.routes[lesson].reading);
+        continue;
+      }
+      const group = groupOf[module] ?? module;
       assert.deepEqual(await links(siteLinks), expectedSiteLinks);
       assert.deepEqual(await links(quickLinks), expected);
-      assert.equal(await currentActivity.getAttribute("href"), navigation.routes[lesson][module]);
-      assert.equal(await currentActivity.innerText(), label);
-      assert.deepEqual(await links(page.locator(".lesson-quick-sections .active")), [navigation.routes[lesson][module]]);
-      assert.equal(await page.locator(".site-header .back-link").getAttribute("href"), navigation.hubs[lesson]);
+      assert.deepEqual(await links(currentActivity), module === group ? [navigation.routes[lesson][module]] : []);
+      assert.deepEqual(await links(page.locator(".lesson-quick-sections .active")), [navigation.routes[lesson][group]]);
+      assert.equal(await page.locator(".book-course-link").getAttribute("href"), "index.html#lessons");
+      assert.equal(await lessonPicker.locator(".book-hub-link").getAttribute("href"), navigation.hubs[lesson]);
+      assert.deepEqual(await links(lessonPicker.locator("[data-lesson-target]")), navigation.lessons.map(target => navigation.routes[target][module]));
+      const submenu = page.locator(".book-secondary-nav");
+      assert.deepEqual(await links(submenu.locator("a")), (secondaryOf[group] || []).map(route => navigation.routes[lesson][route]));
+      if (secondaryOf[group]) assert.equal(await submenu.locator("[aria-current=page]").getAttribute("href"), navigation.routes[lesson][module]);
     }
     await goto(page, navigation.hubs[lesson]);
+    await waitForVisit(page, lesson, null);
     await switcher.waitFor();
     assert.deepEqual(await links(quickLinks), expected);
     assert.equal(await currentActivity.count(), 0);
@@ -201,8 +253,7 @@ try {
   await assertClassChoice();
   assert.equal(await resume.getAttribute("href"), "chapter-20.html");
   await resume.click();
-  await switcher.locator("select").selectOption("13");
-  await page.waitForURL(base + "chapter-13.html");
+  await chooseStudyLesson(13, "chapter-13.html");
   await switcher.waitFor();
   console.log("PASS class lesson on load and history return, separate resume, all 64 module routes, all eight hubs, and same-module switching");
 
@@ -210,39 +261,74 @@ try {
     await setVisit(page, invalid);
     await home(page);
     assert.equal(await picker.inputValue(), String(classLesson));
-    assert.equal(await resume.getAttribute("href"), classHub);
+    assert.equal(await resume.isVisible(), false);
+    assert.equal(await selectedHub.getAttribute("href"), classHub);
   }
   await setVisit(page, JSON.stringify({ ...visit, url: "https://example.invalid/escape", route: "javascript:throw 1" }));
   await home(page);
   assert.equal(await resume.getAttribute("href"), "chapter-19-reading.html");
   const stale = structuredClone(navigation);
   delete stale.routes[19].reading;
+  delete stale.routes[19].history;
   const staleRoute = route => route.fulfill({ json: stale });
   await page.route("**/assets/lesson-navigation.json", staleRoute);
   await home(page);
-  assert.equal(await resume.getAttribute("href"), classHub);
-  await goto(page, "chapter-14-reading.html");
-  await switcher.locator("select").selectOption("19");
-  await page.waitForURL(base + "chapter-19.html");
+  assert.equal(await resume.isVisible(), false);
+  await goto(page, "chapter-14-history.html");
+  await chooseStudyLesson(19, "chapter-19.html");
   await page.unroute("**/assets/lesson-navigation.json", staleRoute);
-  await page.route("**/chapter-15-reading.html", async route => {
-    const origin = await route.fetch();
-    const html = (await origin.text()).replace('class="site-header"', 'class="header-fixture"');
-    await route.fulfill({ response: origin, body: html });
-  });
   await goto(page, "chapter-15-reading.html");
-  await page.waitForFunction(key => JSON.parse(localStorage.getItem(key)).lesson === 15, visitKey);
+  await waitForVisit(page, 15, "reading");
   assert.equal(await switcher.count(), 0, "visit can be recorded without rendering the switcher");
-  await page.unroute("**/chapter-15-reading.html");
+  await page.locator("[data-reader-lessons]").click();
+  assert.deepEqual(await links(page.locator(".reader-lesson-menu a")), [navigation.hubs[15], ...navigation.lessons.map(lesson => navigation.routes[lesson].reading)]);
+  await page.locator('.reader-lesson-menu a[href="chapter-14-reading.html"]').click();
+  await waitForVisit(page, 14, "reading");
+  await page.locator(".reader-course-link").click();
+  await assertClassChoice();
+  assert.equal(await resume.getAttribute("href"), "chapter-14-reading.html");
+  await goto(page, "chapter-15-reading.html");
+  await waitForVisit(page, 15, "reading");
+  await home(page);
+  assert.equal(await resume.getAttribute("href"), "chapter-15-reading.html");
+  await assertClassUpdate(page);
   const denied = await isolatedContext();
   await denied.addInitScript(() => Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Blocked", "SecurityError"); } }));
   const deniedPage = await denied.newPage();
   await goto(deniedPage, "chapter-15-history.html");
   await deniedPage.locator(".lesson-quick-switcher").waitFor();
   await home(deniedPage);
-  assert.equal(await deniedPage.locator("[data-last-visit-link]").getAttribute("href"), classHub);
+  assert.equal(await deniedPage.locator("[data-last-visit-link]").isVisible(), false);
+  assert.equal(await deniedPage.locator("[data-selected-hub]").getAttribute("href"), classHub);
+  await assertClassUpdate(deniedPage);
   await denied.close();
   console.log("PASS device-only resume, malformed or missing routes, and disabled storage");
+
+  await goto(page, "chapter-15-notes.html");
+  const display = page.locator(".book-display");
+  const displaySummary = display.locator("summary");
+  const defaultSize = await page.locator("html").evaluate(node => parseFloat(getComputedStyle(node).fontSize));
+  await displaySummary.focus();
+  await page.keyboard.press("Enter");
+  await display.locator('[data-study-size="large"]').click();
+  assert(await page.locator("html").evaluate(node => parseFloat(getComputedStyle(node).fontSize)) > defaultSize);
+  assert.equal(await display.locator('[data-study-size="large"]').getAttribute("aria-pressed"), "true");
+  await page.keyboard.press("Escape");
+  assert.equal(await display.getAttribute("open"), null);
+  assert(await displaySummary.evaluate(node => node === document.activeElement));
+  await page.locator('.book-secondary-nav a[href="chapter-15-flashcards.html"]').click();
+  await page.waitForURL(base + "chapter-15-flashcards.html");
+  assert.equal(await page.locator("html").getAttribute("data-study-size"), "large");
+  await displaySummary.click();
+  await display.locator('[data-study-size="normal"]').click();
+  await page.keyboard.press("Escape");
+  await page.goto(base + "chapter-14-review.html");
+  await page.locator('.book-secondary-nav a[href="chapter-14-quiz.html"]').click();
+  await page.waitForURL(base + "chapter-14-quiz.html");
+  await waitForVisit(page, 14, "quiz");
+  await home(page);
+  assert.equal(await resume.getAttribute("href"), "chapter-14-quiz.html");
+  console.log("PASS direct child navigation, exact quiz return, and keyboard text-size persistence");
 
   async function assertCards(target, expected) {
     const cards = target.locator(".post-card");
@@ -279,6 +365,10 @@ try {
     assert(related.length >= 1 && related.every(file => Object.values(navigation.routes).some(routes => Object.values(routes).includes(file))));
     assert.deepEqual(await links(target.locator(".reader-returns a")), ["articles.html", "index.html"]);
   }
+  async function openFilters(target) {
+    const filter = target.locator(".archive-filters");
+    if (await filter.getAttribute("open") === null) await filter.locator("summary").click();
+  }
   async function archiveFilters(target) {
     const visible = target.locator(".post-card:visible");
     const search = target.locator("[data-archive-search]");
@@ -286,6 +376,7 @@ try {
     const topic = value => target.locator(`[data-archive-topics] [data-topic="${value}"]`);
     const reset = target.locator("[data-archive-reset]");
     await target.locator("[data-archive-controls]").waitFor();
+    await openFilters(target);
     assert.equal(await visible.count(), posts.length);
     for (const value of Object.keys(topicLabels)) {
       const count = posts.filter(post => post.topic === value).length;
@@ -304,6 +395,7 @@ try {
     }
     await lesson.selectOption("14");
     await topic("grammar").click();
+    assert.equal(await target.locator("[data-archive-selection]").textContent(), "第 14 課・文法詞彙");
     const grammar14 = posts.filter(post => post.topic === "grammar" && post.lesson === 14);
     assert.equal(await visible.count(), grammar14.length);
     await search.fill("定義");
@@ -345,6 +437,7 @@ try {
     const expectedBack = sortedPosts.filter(post => (selectedTopic === "all" || post.topic === selectedTopic)
       && (selectedLesson === "all" || String(post.lesson ?? "general") === selectedLesson));
     assert.deepEqual(await links(visible.locator("a")), expectedBack.map(readerPath));
+    await openFilters(target);
     await reset.click();
   }
   for (const file of ["index.html", "articles.html"]) {
@@ -359,7 +452,10 @@ try {
     await assertReader(page, post);
   }
   await goto(page, "chapter-13-reading.html");
-  assert.equal(await page.locator("footer .source-credit").getAttribute("href"), "https://ttrw.jp/");
+  await (await openReadingTools(page)).locator("[data-reader-sources]").click();
+  const sourceDialog = page.locator(".reader-source-dialog[open]");
+  assert.match(await sourceDialog.innerText(), /ttrw\.jp.*課本/s);
+  assert.match(await sourceDialog.locator("[data-textbook-lesson]").getAttribute("href"), /^https:\/\/ttrw\.jp\/.+\.pdf$/);
 
   const firstPost = sortedPosts[0];
   const artificialPosts = [
@@ -440,6 +536,7 @@ try {
   await page.route("**/assets/posts.json", optionalFixture);
   await goto(page, "articles.html");
   await page.locator("[data-posts-ready]").waitFor();
+  await openFilters(page);
   assert.equal(await page.locator('[data-archive-topics] [data-topic="other"]').innerText(), "其他 3");
   assert.equal(await page.locator('[data-archive-lesson] option[value="general"]').innerText(), "通用（3）");
   assert.equal(await page.locator('[data-archive-lesson] option[value="15"]').innerText(), "第 15 課（1）");
@@ -452,6 +549,7 @@ try {
   const delayedFixture = async route => { await delayedMetadata; await route.fulfill({ json: posts }); };
   await page.route("**/assets/posts.json", delayedFixture);
   await goto(page, "articles.html");
+  await openFilters(page);
   await page.locator('[data-archive-topics] [data-topic="grammar"]').click();
   await page.locator("[data-archive-lesson]").selectOption("14");
   await page.locator("[data-archive-search]").fill("定義");
@@ -481,6 +579,7 @@ try {
     await goto(page, "articles.html");
     await assertCards(page, sortedPosts);
     assert.equal(await page.locator("[data-posts-ready]").count(), 0);
+    await openFilters(page);
     await page.locator('[data-archive-topics] [data-topic="grammar"]').click();
     assert.equal(await page.locator(".post-card:visible").count(), posts.filter(post => post.topic === "grammar").length);
     await page.unroute("**/assets/posts.json", invalidPosts);
@@ -491,7 +590,8 @@ try {
   await goto(page, "index.html");
   assert.equal(await picker.isDisabled(), true);
   assert.equal(await picker.inputValue(), String(classLesson));
-  assert.equal(await resume.getAttribute("href"), classHub);
+  assert.equal(await resume.isVisible(), false);
+  assert.equal(await selectedHub.getAttribute("href"), classHub);
   assert.deepEqual(await links(chapterLinks), classLinks);
   await assertCards(page, sortedPosts.slice(0, 3));
   await goto(page, "articles.html");
@@ -502,6 +602,8 @@ try {
   const noScript = await isolatedContext({ javaScriptEnabled: false });
   const staticPage = await noScript.newPage();
   await goto(staticPage, "index.html");
+  assert.deepEqual(await links(staticPage.locator(".home-module-nav a")), classLinks);
+  assert.equal(await staticPage.locator("[data-selected-hub]").getAttribute("href"), classHub);
   await assertCards(staticPage, sortedPosts.slice(0, 3));
   await staticPage.locator(".post-card a").first().click();
   await assertReader(staticPage, firstPost);
@@ -515,6 +617,10 @@ try {
     assert.match(await row.locator(".post-meta").innerText(), new RegExp(topicLabels[post.topic]));
     assert.match(await row.locator(".post-meta").innerText(), new RegExp(post.lesson ? `第 ${post.lesson} 課` : "通用"));
   }
+  await goto(staticPage, "chapter-15-notes.html");
+  assert.deepEqual(await links(staticPage.locator(".lesson-quick-sections a")), classLinks);
+  await staticPage.locator('.book-secondary-nav a[href="chapter-15-flashcards.html"]').click();
+  await staticPage.waitForURL(base + "chapter-15-flashcards.html");
   await noScript.close();
   console.log("PASS article metadata, publication sorting, links, attribution, and static fallbacks");
 
@@ -545,7 +651,7 @@ try {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await summary.click();
-  await page.locator(".home-page h1").click();
+  await lessonTitle.click();
   assert.equal(await page.locator(".site-utilities").getAttribute("open"), null);
   await summary.click();
   await siteLinks.last().click();
@@ -657,17 +763,12 @@ try {
         if (name === "study") await selectTheme(page, theme);
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme, file);
         const bounds = await noOverflow(width, selector);
-        if (name === "home" && width === 390) assert(bounds.every(({ bottom }) => bottom < height), "all eight shortcuts must fit in the initial mobile viewport");
-        if (name !== "study") {
-          await pendingBadge();
-          await summary.click();
-          await noOverflow(width, ".site-utility-panel button,.site-utility-panel a");
-          await page.keyboard.press("Escape");
-          await page.locator(".home-page h1,.reader-heading h1,.archive-page h1").click();
-        } else {
-          assert.equal(await page.locator(".pwa-update-badge,#offline-update-notice").count(), 0);
-          assert.equal(await page.locator(".site-header > .pwa-status").isVisible(), true);
-        }
+        if (name === "home" && width === 390) assert(bounds.every(({ bottom }) => bottom < height), "all five study links must fit in the initial mobile viewport");
+        await pendingBadge();
+        await summary.click();
+        await noOverflow(width, ".site-utility-panel button,.site-utility-panel a");
+        assert.equal(await page.locator(".site-utility-panel .pwa-status").isVisible(), true);
+        await page.keyboard.press("Escape");
         if (name === "archive") {
           await noOverflow(width, ".archive-controls input,.archive-controls select,.archive-controls button");
           assert.equal(await page.locator(".post-list").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length), 1);
@@ -693,6 +794,7 @@ try {
   await offline.setOffline(true);
   const freshHome = await offline.newPage();
   await home(freshHome);
+  await assertClassUpdate(freshHome);
   assert.equal(await freshHome.locator("[data-home-lesson-picker] select").inputValue(), String(classLesson));
   assert.deepEqual(await links(freshHome.locator(".home-module-nav a")), classLinks);
   await freshHome.locator("[data-posts-ready]").waitFor();
@@ -706,8 +808,15 @@ try {
     const freshReader = await offline.newPage();
     await goto(freshReader, readerPath(post));
     await assertReader(freshReader, post);
-    await freshReader.locator(".reader-practice a").first().click();
-    await freshReader.locator(".lesson-quick-sections [aria-current=page]").waitFor();
+    const related = freshReader.locator(".reader-practice a").first();
+    const reading = (await related.getAttribute("href")).match(/^chapter-(\d+)-reading\.html$/);
+    await related.click();
+    if (reading) {
+      await waitForVisit(freshReader, Number(reading[1]), "reading");
+      await freshReader.locator("#reading-stage .translation-original").first().waitFor();
+    } else {
+      await freshReader.locator(".lesson-quick-sections .active").waitFor();
+    }
     await freshReader.close();
   }
   await offline.close();

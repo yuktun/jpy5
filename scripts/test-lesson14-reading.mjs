@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { chooseReadingActivity, openReadingDisplay, toggleReadingFurigana } from "./reading-reader-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -36,7 +37,7 @@ try{
   for(const [index,viewport] of [{width:1280,height:900},{width:810,height:1080},{width:390,height:844}].entries()){
     await page.setViewportSize(viewport);
     await page.goto(`${base}/chapter-14-reading.html`);
-    if(index>0)await page.locator('[data-reading-mode="questions"]').click();else await page.locator('[data-reading-mode="questions"]').click();
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator(".ch14-textbook-section").count(),4);
     assert.deepEqual(await page.locator(".ch14-textbook-section>header h2").allTextContents(),["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
     assert.equal(await page.locator(".ch14-textbook-section>header h2",{hasText:"1. 考えてみよう"}).count(),1,"Lesson 14 duplicated section 1");
@@ -53,37 +54,40 @@ try{
 
     const draft=`日本のアニメについて考えます。${viewport.width}`;
     await page.locator('[data-textbook-draft="think-1"]').fill(draft);
-    if((await page.locator("#furigana-toggle").innerText()).includes("OFF"))await page.locator("#furigana-toggle").click();
-    assert(await page.locator(".ch14-textbook-section ruby").count()>0,"furigana should appear on new material");
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await page.locator(".ch14-textbook-section ruby").count(),0,"furigana OFF did not rerender new material");
+    if(await page.locator("#furigana-toggle").getAttribute("aria-pressed") === "false")await toggleReadingFurigana(page);
+    assert(await page.locator(".ch14-textbook-section rt:visible").count()>0,"furigana should appear on new material");
+    await toggleReadingFurigana(page);
+    assert.equal(await page.locator(".ch14-textbook-section rt:visible").count(),0,"furigana OFF did not rerender new material");
     assert.equal(await page.locator('[data-textbook-draft="think-1"]').inputValue(),draft,"draft did not survive furigana rerender");
-    await page.locator('[data-reading-mode="original"]').click();
-    await page.locator('[data-reading-mode="questions"]').click();
+    await chooseReadingActivity(page, "original");
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator('[data-textbook-draft="think-1"]').inputValue(),draft,"draft did not survive tab switch");
     await page.reload();
+    await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator('[data-textbook-draft="think-1"]').inputValue(),draft,"draft did not survive reload");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
   }
 
   await page.goto(`${base}/chapter-14-reading.html`);
-  await page.locator('[data-reading-mode="exam"]').click();
+  await chooseReadingActivity(page, "exam");
   assert.equal(await page.locator(".exam-list article").count(),9);
   assert.deepEqual(await page.locator(".exam-list input").evaluateAll(inputs=>[...new Set(inputs.map(input=>input.name))]),Array.from({length:9},(_,index)=>`q${index+1}`));
   const firstAnswer = page.locator('input[name="q1"][value="2"]');
   await firstAnswer.check();
-  await page.locator("#furigana-toggle").click();
+  await toggleReadingFurigana(page);
   assert.equal(await page.locator("#exam-status").innerText(), "已答 1 / 9");
-  await page.locator('[data-reading-mode="original"]').click();
-  await page.locator('[data-reading-mode="exam"]').click();
+  await chooseReadingActivity(page, "original");
+  await chooseReadingActivity(page, "exam");
   await page.reload();
+  await chooseReadingActivity(page, "exam");
   assert(await firstAnswer.isChecked(), "a draft must survive switching views and reloading");
   assert.equal(await page.locator("#exam-status").innerText(), "已答 1 / 9");
   for(const [index,q] of data.questions.entries())await page.locator(`input[name="${q.id}"][value="${index===0?(q.answer+1)%4:q.answer}"]`).check();
   await page.locator("#submit-reading-exam").click();
-  await page.locator("#font-up").click();
-  await page.locator("#furigana-toggle").click();
+  await (await openReadingDisplay(page)).locator("#font-up").click();
+  await toggleReadingFurigana(page);
   await page.reload();
+  await chooseReadingActivity(page, "exam");
   assert.equal(await page.locator(".reading-result strong").innerText(), "8 / 9");
   assert.equal(await page.locator("#submit-reading-exam").count(), 0, "a completed exam must not be submitted twice");
   assert.equal(await page.locator(".exam-list input:disabled").count(), 36);
@@ -91,7 +95,7 @@ try{
   assert.equal(saved.attempts.length, 1);
   assert.equal(saved.attempts.at(-1).score,8);
   assert(saved.wrong.includes("q1"));
-  await page.locator('[data-reading-mode="mistakes"]').click();
+  await chooseReadingActivity(page, "mistakes");
   assert.equal(await page.locator('[data-clear-wrong="q1"]').count(),1,"exam mistake did not reach review");
   assert.deepEqual(errors,[],errors.join("\n"));
   console.log("Lesson 14 reading checks passed: textbook activities, hidden answers, saved drafts, furigana, preserved exam scoring, and responsive layouts.");

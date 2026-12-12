@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#829D34">
+    <meta name="theme-color" content="#F8F7F3">
     <title>文章 · 日本語 Year 5</title>
     <link rel="icon" href="assets/app-icon.png">
     <link rel="apple-touch-icon" href="assets/app-icon.png">
@@ -16,10 +16,11 @@
     <script src="assets/install-app.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/site-utilities.js?v=2" defer></script>
-    <script src="assets/posts.js?v=2" defer></script>
+    <script src="assets/posts.js?v=3" defer></script>
     <script src="assets/analytics.js" defer></script>
-  </head>
-  <body>
+    <link rel="stylesheet" href="assets/study-design.css?v=1">
+</head>
+  <body class="book-editorial book-archive">
     <header class="site-header">
       <a class="brand" href="index.html" aria-label="日本語 Year 5 首頁">
         <span class="brand-mark" aria-hidden="true">五</span>
@@ -46,22 +47,24 @@
     </header>
     <main class="archive-page">
       <h1>文章</h1>
-      <p class="archive-intro">按學習主題和課次整理的中級日語筆記。先讀簡介，再揀一篇練習。</p>
       <section class="archive-controls" data-archive-controls aria-label="篩選文章" hidden>
         <div class="archive-search">
           <label for="archive-search">搜尋文章</label>
           <input id="archive-search" data-archive-search type="search" placeholder="輸入中文或日文關鍵字" aria-controls="archive-posts">
         </div>
-        <fieldset class="archive-topics">
-          <legend>學習主題</legend>
-          <div data-archive-topics></div>
-        </fieldset>
-        <div class="archive-filter-footer">
-          <label class="archive-lesson" for="archive-lesson">課次
-            <select id="archive-lesson" data-archive-lesson aria-controls="archive-posts"></select>
-          </label>
-          <button type="button" data-archive-reset>清除篩選</button>
-        </div>
+        <details class="archive-filters" open>
+          <summary>篩選 <span data-archive-selection></span></summary>
+          <div class="archive-filter-panel">
+            <label class="archive-lesson" for="archive-lesson">課次
+              <select id="archive-lesson" data-archive-lesson aria-controls="archive-posts"></select>
+            </label>
+            <fieldset class="archive-topics">
+              <legend class="book-sr-only">學習主題</legend>
+              <div data-archive-topics></div>
+            </fieldset>
+            <button type="button" data-archive-reset>清除篩選</button>
+          </div>
+        </details>
         <p class="archive-status" data-archive-status role="status" aria-live="polite" aria-atomic="true"></p>
       </section>
       <div class="archive-empty" data-archive-empty hidden>

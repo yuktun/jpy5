@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -41,21 +42,50 @@ page.on("pageerror", error => errors.push(error.message));
 try {
   for (const lesson of lessons) {
     await page.goto(`${base}/chapter-${lesson.number}-textbook.html`);
+    assert.equal(await page.locator('#conversation-stage').getAttribute('data-listening-mode'), 'dialogue');
+    const line = page.locator('.dialogue-row[data-speaker-tone]');
+    assert.equal(await line.count(), lesson.count);
+    const rows = await line.evaluateAll(rows => rows.map(row => {
+      const speaker = row.querySelector(':scope > b').cloneNode(true);
+      speaker.querySelectorAll('rt').forEach(rt => rt.remove());
+      return [speaker.textContent.trim(), row.querySelector('.listening-line-translation').textContent];
+    }));
+    assert.deepEqual(rows, await page.evaluate(() => JPY5_CONVERSATION.dialogue.map(([speaker], index) => [speaker, JPY5_CONVERSATION.translation[index][1]])));
+    const translation = line.first().locator('.listening-line-translation');
+    const showTranslation = line.first().getByRole('button', {name: '顯示中文翻譯'});
+    assert(await translation.isHidden());
+    await showTranslation.click();
+    assert(await translation.isVisible());
+    await showTranslation.click();
+    assert(await translation.isHidden());
+    if (lesson.number === 15) {
+      const note = page.getByRole('button', {name: '顯示老師筆記'}).first();
+      const panel = page.locator(`#${await note.getAttribute('aria-controls')}`);
+      assert(await panel.isHidden());
+      await note.click();
+      assert(await panel.locator('.teacher-addition-body').first().isVisible());
+    }
     if ([14, 15, 16].includes(lesson.number)) {
       const marathon = lesson.number === 16;
-      await page.locator(`[data-mode="${marathon ? "activities" : "comprehension"}"]`).click();
+      await chooseListeningMode(page, marathon ? "activities" : "comprehension");
       const ruby = await page.locator("ruby").evaluateAll(nodes => nodes.map(node => [node.firstChild.textContent, node.querySelector("rt").textContent]));
       const expected = marathon ? [["市民", "しみん"], ["大会", "たいかい"], ["幸", "さいわ"]] : [["聞", "き"], ["取", "と"]];
       for (const [baseText, kana] of expected) assert(ruby.some(([base, rt]) => base === baseText && rt === kana), `Lesson ${lesson.number} listening reading of ${baseText}`);
       assert(ruby.every(([, rt]) => rt.length > 0), "each annotated base must have a reading");
     }
-    await page.locator('[data-mode="translation"]').click();
+    await chooseListeningMode(page, "translation");
     assert.equal(await page.locator('[data-mode="translation"]').evaluate(node => node.classList.contains("active")), true, `Lesson ${lesson.number} tab active`);
     assert.equal(await page.locator(".translation-list .dialogue-row").count(), lesson.count, `Lesson ${lesson.number} rendered translation count`);
     assert.equal(await page.locator(".translation-list .translation-original").count(), lesson.count, `Lesson ${lesson.number} rendered original count`);
     const originals = await page.locator(".translation-list .translation-original").evaluateAll(nodes => nodes.map(node => node.textContent.trim()));
     assert(originals.every(text => text && !/[＿①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬]/.test(text)), `Lesson ${lesson.number} originals must be complete`);
     assert.match(await page.locator("#conversation-stage, #lesson-stage").first().innerText().catch(() => page.locator(".conversation-stage").innerText()), /全文中文翻譯/);
+    await chooseListeningMode(page, lesson.number <= 16 ? 'cloze' : 'blanks');
+    assert.equal(await page.locator('.translation-list, .listening-line-translation, .dialogue-list:not(.cloze-list)').count(), 0);
+    assert.equal(await page.locator('.reference-answer:visible, #cloze-official-answers:visible').count(), 0);
+    assert.equal(await page.locator('#conversation-stage').count(), 1);
+    assert.equal(await page.locator('#lesson-audio').count(), 1);
+    await chooseListeningMode(page, 'translation');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, `Lesson ${lesson.number} mobile overflow`);
     if (lesson.number === 20) await page.screenshot({ path: resolve("tmp/listening-translation-20-mobile.png"), fullPage: true });
   }

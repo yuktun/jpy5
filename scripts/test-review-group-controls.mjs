@@ -111,7 +111,7 @@ try{
  }
  const offline=await browser.newContext({viewport:{width:390,height:844}}),op=await offline.newPage();op.on('pageerror',e=>errors.push(e.message));
  await op.goto(`${base}/chapter-13-review.html`);await op.waitForFunction(()=>!!navigator.serviceWorker.controller&&document.querySelector('.pwa-status')?.dataset.state==='online');
- await op.locator('.pwa-status').click();await op.locator('[data-offline-download]').click();await op.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});await op.locator('[data-offline-close]').click();
+ await op.locator('.site-utilities > summary').click();await op.locator('.pwa-status').click();await op.locator('[data-offline-download]').click();await op.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});await op.locator('[data-offline-close]').click();
  await op.locator('#lesson13-quiz1 [data-review-group-toggle]').click();await op.locator('#quiz13-I-1-0').fill('離線草稿');await offline.setOffline(true);
  for(let lesson=13;lesson<=20;lesson++){
   await op.goto(`${base}/chapter-${lesson}-review.html`);const eb=op.locator('#teacher-exercise [data-review-group-toggle]');await eb.waitFor();assert.equal(await op.locator('#teacher-exercise > details[open]').count(),0);await eb.click();assert.equal(await op.locator('#teacher-exercise > details[open]').count(),3);assert.equal(await op.locator('.teacher-answer:not([hidden])').count(),0);await eb.click();

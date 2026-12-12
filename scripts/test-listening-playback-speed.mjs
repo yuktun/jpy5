@@ -1,3 +1,4 @@
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {createServer} from 'node:http';
@@ -23,11 +24,11 @@ async function setup(mode){
   await route.fulfill({status:m?206:200,contentType:'audio/mpeg',body:bytes.subarray(start,end+1),headers:{'accept-ranges':'bytes',...(m?{'content-range':`bytes ${start}-${end}/${bytes.length}`}:{})}});
  });return page;
 }
-async function open(page,n){await page.goto(base+`chapter-${n}-textbook.html`);await page.locator('[data-mode="focus"]').click();}
+async function open(page,n){await page.goto(base+`chapter-${n}-textbook.html`);await chooseListeningMode(page, "focus");}
 const lessons=(process.env.JPY5_LISTENING_SPEED_LESSONS||'13,14,15,16,17,18,19,20').split(',').map(Number);
 const selector='[data-playback-speed]',audio='#lesson-audio';
 async function playing(page){await page.waitForFunction(()=>{const a=document.querySelector('#lesson-audio');return !a.paused&&!a.seeking&&a.readyState>=2})}
-async function stopAt(page,c){await page.waitForFunction(()=>document.querySelector('#lesson-audio').paused);const raw=await page.evaluate(()=>window.rawPauses.at(-1));assert(raw>=c.end-.01&&raw<c.end+.1,`${c.id} stop ${raw} / ${c.end}`);assert(Math.abs(await page.locator(audio).evaluate(a=>a.currentTime)-c.end)<.05);return raw-c.end;}
+async function stopAt(page,c){await page.waitForFunction(()=>{const audio=document.querySelector('#lesson-audio');return audio.paused&&!audio.seeking});const raw=await page.evaluate(()=>window.rawPauses.at(-1));assert(raw>=c.end-.01&&raw<c.end+.1,`${c.id} stop ${raw} / ${c.end}`);const end=await page.locator(audio).evaluate(a=>a.currentTime);assert(Math.abs(end-c.end)<.05,`${c.id} settled at ${end} / ${c.end}`);return raw-c.end;}
 try{
  const page=await setup();const errors=[];page.on('pageerror',e=>errors.push(e.message));
  for(const n of lessons){
@@ -61,7 +62,19 @@ try{
   await page.evaluate(()=>{const buttons=[...document.querySelectorAll('#conversation-stage [data-listen],#conversation-stage [data-listen-target]')];for(let i=0;i<60;i++)buttons[i%buttons.length].click();buttons[0].click()});await playing(page);
   assert.equal(await page.locator(audio).evaluate(a=>a.playbackRate),1.75);
   await page.locator('#conversation-stage [data-listen],#conversation-stage [data-listen-target]').first().click();await playing(page);
-  if(n<=16){await page.locator('[data-mode="cloze"]').click();await page.locator('#play-full').click();await playing(page);assert(await page.locator(audio).evaluate(a=>a.currentTime<2));await page.locator('[data-mode="focus"]').click();}
+  const dock = page.locator('.listening-audio-dock');
+  const full = dock.locator('[data-dock-full]');
+  const seek = dock.locator('[data-dock-progress]');
+  assert(await full.isVisible());
+  await full.click();await playing(page);
+  assert(await full.isHidden());
+  assert(await page.locator(audio).evaluate(a=>a.currentTime<2));
+  await page.locator('#conversation-stage [data-listen],#conversation-stage [data-listen-target]').first().click();await playing(page);
+  await seek.focus();await page.keyboard.press('Home');
+  assert(await full.isHidden());
+  assert(await page.locator(audio).evaluate(a=>a.currentTime<2));
+  assert.equal(await page.locator(selector).inputValue(),'1.75');
+  if(n<=16){await chooseListeningMode(page, "cloze");await page.locator('#play-full').click();await playing(page);assert(await page.locator(audio).evaluate(a=>a.currentTime<2));await chooseListeningMode(page, "focus");}
   await page.evaluate(()=>window.JPY5SegmentPlayer.attach(document.querySelector('#lesson-audio')).full());await playing(page);
   await page.locator(audio).evaluate(a=>{a.dispatchEvent(new PointerEvent('pointerdown'));a.currentTime=0;return a.play()});
   await page.locator(selector).selectOption('0.5');assert.equal(await page.locator(audio).evaluate(a=>a.paused),false);
@@ -91,7 +104,7 @@ try{
   }
   console.log(`PASS lesson ${n}: eight rates, stops, repeat/switch, segment/full-track, reload and responsive control`);
  }
- assert.deepEqual(errors,[]);await mkdir('tmp/listening-speed',{recursive:true});await page.locator('.audio-workspace').scrollIntoViewIfNeeded();await page.screenshot({path:'tmp/listening-speed/desktop.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'tmp/listening-speed/phone.png'});await page.close();
+ assert.deepEqual(errors,[]);await mkdir('tmp/listening-speed',{recursive:true});await page.locator('.listening-audio-dock').waitFor();await page.screenshot({path:'tmp/listening-speed/desktop.png'});await page.setViewportSize({width:390,height:844});await page.screenshot({path:'tmp/listening-speed/phone.png'});await page.close();
  const preference=await browser.newPage({serviceWorkers:'block'});await preference.route('**/*.mp3',route=>route.abort());
  await preference.goto(base+'chapter-13-reading.html');assert.equal(await preference.locator(selector).inputValue(),'1');await preference.locator(selector).selectOption('2');
  await open(preference,14);assert.equal(await preference.locator(selector).inputValue(),'2');await preference.locator(selector).selectOption('0.75');

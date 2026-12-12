@@ -35,14 +35,20 @@ try {
       await page.goto(`${base}/chapter-${n}-vocabulary.html`);
       const shell=page.locator('#teacher-adverbs');
       assert.equal(await shell.count(),1);
+      assert(await shell.isHidden());
+      if(Number(n)===14)assert.equal(await shell.evaluate(node=>node.open),false);
+      await page.locator('.adverb-jump').click();
+      await shell.waitFor({state:'visible'});
       if(Number(n)===14){
         assert.equal(await shell.evaluate(node=>node.tagName),'DETAILS');
-        assert.equal(await shell.evaluate(node=>node.open),false);
+        assert.equal(await shell.evaluate(node=>node.open),true,'Direct supplement link opens the disclosure');
         assert.equal(await shell.locator('[data-teacher-login],[data-teacher-content]').count(),0);
         const summary=shell.locator(':scope > summary');
         await summary.focus();await page.keyboard.press('Enter');
-        assert.equal(await shell.evaluate(node=>node.open),true);
+        assert.equal(await shell.evaluate(node=>node.open),false);
         await page.keyboard.press('Space');
+        assert.equal(await shell.evaluate(node=>node.open),true);
+        if(width===390)await summary.tap();else await summary.click();
         assert.equal(await shell.evaluate(node=>node.open),false);
         if(width===390)await summary.tap();else await summary.click();
         assert.equal(await shell.evaluate(node=>node.open),true);

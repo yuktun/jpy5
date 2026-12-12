@@ -1,6 +1,6 @@
 document.addEventListener("DOMContentLoaded", () => {
   const teacher=window.JPY5_L14_TEACHER;
-  const data=window.JPY5_READING, stage=document.querySelector("#reading-stage");
+  const data=window.JPY5_READING, stage=document.querySelector("#reading-practice-stage");
   const defaults=()=>({mode:"original",font:1,furigana:true,answered:{},wrong:[],vocabIndex:0,vocabFlipped:false,attempts:[],examAnswers:{},textbookDrafts:{},textbookChecks:{}});
   let state={...defaults(),...JPY5.read("reading",{})}, findIndex=0;
   const esc=v=>String(v).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
@@ -41,14 +41,11 @@ document.addEventListener("DOMContentLoaded", () => {
   function shell(title,subtitle,body){return `<div class="reading-stage-head"><div><p class="kicker">第 14 課</p><h2>${title}</h2>${subtitle?`<p>${subtitle}</p>`:""}</div></div>${body}`}
   const questionText=q=>esc(q.q);
   const optionText=(q,option)=>esc(option);
-  function original(){
+  function originalPassage(){
     return shell(ruby(data.title),"",`<article class="reading-paper" style="--reading-size:${[.98,1.1,1.24][state.font]}rem"><div class="reading-badge">第14課</div>${data.paragraphs.map(p=>`<p data-paragraph="${p.id}">${ruby(p.jp)}</p>`).join("")}<footer>（${ruby(data.author)}）</footer></article>`);
   }
   function teacherNotes(){
     return shell("老師筆記","先掌握論述：動畫發展 → 漫畫產業 → 表現手法 → 世界品牌。",`<article class="reading-paper teacher-paper" style="--reading-size:${[.98,1.1,1.24][state.font]}rem"><h3>${ruby(data.title)}</h3>${data.paragraphs.map(p=>`<section class="teacher-paragraph" data-teacher-paragraph="${p.id}"><div class="teacher-paragraph-meta"><span>原文第 ${p.id} 段</span></div><p>${ruby(p.jp)}</p>${teacher?.paragraph(p.id,state.furigana)||""}</section>`).join("")}<footer>（${ruby(data.author)}）</footer></article>`);
-  }
-  function translation(){
-    return shell("繁體中文翻譯","每段中文下方附有完整日文原文。點按日文句子，只播放該句原聲；再按可重播。",`<div class="translation-list" style="--reading-size:${[.98,1.1,1.24][state.font]}rem">${data.paragraphs.map(p=>`<article data-reading-paragraph="${p.id}"><span>0${p.id}</span><p>${esc(p.zh)}<span class="translation-original" lang="ja">${ruby(p.jp)}</span></p></article>`).join("")}</div>`);
   }
   function questionCards(){
     const sections=data.textbookActivities.sections;
@@ -83,19 +80,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const words=data.vocab.filter((_,i)=>state.wrong.includes(`v${i}`));
     return shell("錯題重溫","模擬考試答錯或標記的單字會集中在這裡。",`${!qs.length&&!words.length?'<div class="empty-state"><h2>暫時冇錯題</h2><p>完成模擬考試或標記單字後，內容會自動出現在這裡。</p></div>':`<div class="mistake-list">${qs.map(q=>`<article><span>模擬考試</span><h3>${questionText(q)}</h3><p>答案：${optionText(q,q.options[q.answer])}</p><p>${esc(q.why)}</p><button class="chip" data-clear-wrong="${q.id}">標記已掌握</button></article>`).join("")}${words.map(([jp,zh])=>`<article><span>單字</span><h3>${ruby(jp)}</h3><p>${esc(zh)}</p></article>`).join("")}</div>`}`);
   }
-  const renderers={original,teacher:teacherNotes,translation,questions:questionCards,find:findAnswers,vocab,exam,mistakes};
+  function original(){return window.JPY5UnifiedReading.render({passage:originalPassage(),teacher:teacherNotes(),data,state,lesson:14,sourceParagraphs:null});}
+  const renderers={questions:questionCards,find:findAnswers,vocab,exam,mistakes};
   function setMode(mode){state.mode=mode;state.vocabFlipped=false;findIndex=0;save();render()}
-  function scoreQuestion(button){
-    const q=data.questions.find(x=>x.id===button.dataset.q), chosen=Number(button.dataset.option), card=button.closest(".reading-question"), ok=chosen===q.answer;
-    state.answered[q.id]=chosen;
-    if(!ok&&!state.wrong.includes(q.id))state.wrong.push(q.id);
-    if(ok)state.wrong=state.wrong.filter(x=>x!==q.id);
-    save(); card.querySelectorAll("button").forEach((b,n)=>{b.disabled=true;if(n===q.answer)b.classList.add("correct")});
-    if(!ok)button.classList.add("wrong");
-    card.querySelector(".reading-feedback").textContent=(ok?"答對。":"未正確。")+q.why;
-  }
   function bind(){
-    stage.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>scoreQuestion(b));
     stage.querySelectorAll("[data-textbook-draft]").forEach(field=>field.addEventListener("input",()=>{state.textbookDrafts[field.dataset.textbookDraft]=field.value;const count=field.closest(".ch14-writing-task")?.querySelector(".ch14-character-count span");if(count)count.textContent=[...field.value].length;save()}));
     stage.querySelectorAll("[data-model-toggle]").forEach(button=>button.onclick=()=>{const panel=stage.querySelector(`[data-model-answer="${button.dataset.modelToggle}"]`),show=panel.hidden;panel.hidden=!show;button.setAttribute("aria-expanded",String(show));button.textContent=show?"參考回答例を隠す / 隱藏":"參考回答例を見る"});
     stage.querySelectorAll("[data-truth]").forEach(button=>button.onclick=()=>{const id=button.dataset.truth;state.textbookChecks[id]=button.dataset.value==="true";save();button.closest("[data-truth-card]").querySelectorAll("[data-truth]").forEach(choice=>choice.classList.toggle("selected",choice===button))});
@@ -111,14 +99,10 @@ document.addEventListener("DOMContentLoaded", () => {
     readingExam.bind(stage);
     stage.querySelectorAll("[data-clear-wrong]").forEach(b=>b.onclick=()=>{state.wrong=state.wrong.filter(x=>x!==b.dataset.clearWrong);save();render()});
   }
-  function render(){document.querySelectorAll("[data-reading-mode]").forEach(b=>b.classList.toggle("active",b.dataset.readingMode===state.mode));stage.innerHTML=(renderers[state.mode]||original)();bind()}
-  document.querySelectorAll("[data-reading-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.readingMode));
-  document.querySelector("#font-down").onclick=()=>{state.font=Math.max(0,state.font-1);save();render()};
-  document.querySelector("#font-up").onclick=()=>{state.font=Math.min(2,state.font+1);save();render()};
-  document.querySelector("#furigana-toggle").onclick=e=>{state.furigana=!state.furigana;e.currentTarget.textContent=`假名 ${state.furigana?'ON':'OFF'}`;save();render()};
-  document.querySelector("#furigana-toggle").textContent=`假名 ${state.furigana?'ON':'OFF'}`;
-  document.addEventListener("keydown",e=>{if(e.target.closest("input,textarea,select,button,summary,a,.exercise-question-help"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
-  const initialMode=new URLSearchParams(location.search).get("mode");
-  if(Object.hasOwn(renderers,initialMode))state.mode=initialMode;
-  render();
+  function render(){reader.renderPractice()}
+  document.addEventListener("keydown",e=>{if(stage.closest("[hidden]")||document.body.dataset.readerViewState==="original"&&matchMedia("(max-width: 959px)").matches||e.target.closest("input,textarea,select,button,summary,a,.exercise-question-help,.exercise-question-guidance"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
+  const reader=window.JPY5UnifiedReading.setup({
+    data,state,save,original,renderers,bindPractice:bind,setMode,prompt:questionText,option:optionText
+  });
+  reader.start();
 });

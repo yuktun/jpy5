@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {showReadingTranslation} from './reading-reader-test-helpers.mjs';
 // Native media smoke test. JPY5_READING_AUDIO_DIR can supply downloaded official
 // tracks named 13.mp3 ... 20.mp3; otherwise this uses the site-hosted recordings.
 import assert from "node:assert/strict";
@@ -42,7 +43,7 @@ try {
       });
     }
     await page.goto(`http://127.0.0.1:${server.address().port}/chapter-${lesson}-reading.html`, { waitUntil: "domcontentloaded" });
-    await page.locator('[data-reading-mode="translation"]').click();
+    await showReadingTranslation(page);
     const clip = page.locator("[data-reading-paragraph-audio]");
     await page.locator(`[data-reading-play="${timing.paragraphs[0].id}"]`).click();
     await page.waitForFunction(() => document.querySelector("[data-reading-paragraph-audio]")?.readyState >= 1).catch(async error => {

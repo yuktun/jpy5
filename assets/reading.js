@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const data=window.JPY5_READING, stage=document.querySelector("#reading-stage");
+  const data=window.JPY5_READING, stage=document.querySelector("#reading-practice-stage");
   const teacherData=window.JPY5_READING_TEACHER_NOTES;
   const teacherExtras=window.JPY5_TEACHER;
   const defaults=()=>({mode:"original",font:1,furigana:true,answered:{},wrong:[],vocabIndex:0,vocabFlipped:false,attempts:[],examAnswers:{},textbookDrafts:{}});
@@ -49,11 +49,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const questionRuby=q=>ruby(q.q,{furiganaContext:q.revealTsukigime!==false?"monthlyParking":undefined});
   const optionText=(question,option)=>question.optionLanguage==="zh"?esc(option):ruby(option);
   const rubyLines=(text,options)=>ruby(text,options).replace(/\n/g,"<br>");
-  function original(){
+  function originalPassage(){
     return shell(ruby(data.title),"先掌握時間線：來日初期 → 活動範圍擴大 → 在日第六年解開誤會。",`<article class="reading-paper" style="--reading-size:${[.98,1.1,1.24][state.font]}rem"><div class="reading-badge">第13課</div>${data.paragraphs.map(p=>`<p data-paragraph="${p.id}">${paragraphRuby(p)}</p>`).join("")}<footer>（${ruby(data.author)}）</footer>`);
-  }
-  function translation(){
-    return shell("繁體中文翻譯","每段中文下方附有完整日文原文。點按日文句子，只播放該句原聲；再按可重播。",`<div class="translation-list" style="--reading-size:${[.98,1.1,1.24][state.font]}rem">${data.paragraphs.map(p=>`<article data-reading-paragraph="${p.id}"><span>0${p.id}</span><p>${esc(p.zh)}<span class="translation-original" lang="ja">${paragraphRuby(p)}</span></p></article>`).join("")}</div>`);
   }
   function questionCards(){
     const exercises=data.textbookExercises;
@@ -162,8 +159,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const words=data.vocab.map(([jp,zh],i)=>({jp,zh,id:`v${i}`})).filter(word=>state.wrong.includes(word.id));
     return shell("錯題重溫","閱讀題答錯或標記的單字會集中在這裡。",`${!qs.length&&!words.length?'<div class="empty-state"><h2>暫時冇錯題</h2><p>完成閱讀問題或模擬考試後，錯題會自動出現在這裡。</p></div>':`<div class="mistake-list">${qs.map(q=>`<article><span>閱讀理解</span><h3>${questionRuby(q)}</h3><p>答案：${optionText(q,q.options[q.answer])}</p><p>${esc(q.why)}</p><button class="chip" data-clear-wrong="${q.id}">標記已掌握</button></article>`).join("")}${words.map(word=>`<article><span>單字</span><h3>${ruby(word.jp)}</h3><p>${esc(word.zh)}</p><button class="chip" data-clear-wrong="${word.id}">標記已掌握</button></article>`).join("")}</div>`}`);
   }
-  const renderers={original,teacher,translation,questions:questionCards,find:findAnswers,vocab,exam,mistakes};
-  let activeNoteButton=null, notePopup=null;
+  function original(){return window.JPY5UnifiedReading.render({passage:originalPassage(),teacher:teacher(),data,state,lesson:13,sourceParagraphs:teacherData?.sourceParagraphs});}
+  const renderers={questions:questionCards,find:findAnswers,vocab,exam,mistakes};
+  let activeNoteButton=null, notePopup=null, noteAnchorTop=0;
   function closeTeacherPopup({restoreFocus=true}={}){
     if(!notePopup)return;
     notePopup.remove(); notePopup=null;
@@ -183,24 +181,13 @@ document.addEventListener("DOMContentLoaded", () => {
     popup.innerHTML=`<div class="teacher-note-head">${canSpeak?`<button type="button" class="teacher-speak" aria-label="朗讀 ${esc(note.term)}">🔊</button>`:""}<div><strong>${esc(note.term)}</strong>${note.reading?`<small>（${esc(note.reading)}）</small>`:""}</div><button type="button" class="teacher-note-close" aria-label="關閉學習註解">×</button></div><p class="teacher-note-meaning">${esc(note.meaning)}</p><div><b>${esc(note.provenance.label)}</b><p>${esc(note.teacherNote)}</p>${note.provenance.url?`<a class="teacher-source" href="${esc(note.provenance.url)}" target="_blank" rel="noopener">老師講義 · PDF 第1頁 ↗</a>`:""}</div>${note.correction?`<div class="teacher-correction"><b>💡 校對補充</b><p>${esc(note.correction)}</p></div>`:""}`;
     document.body.append(popup); notePopup=popup;
     const rect=button.getBoundingClientRect(), compact=window.matchMedia("(max-width: 720px)").matches;
+    noteAnchorTop=rect.top;
     if(!compact){const width=Math.min(350,window.innerWidth-24);let left=Math.min(Math.max(12,rect.left),window.innerWidth-width-12);let top=rect.bottom+10;popup.style.width=`${width}px`; popup.style.left=`${left}px`; popup.style.top=`${top}px`;const height=popup.getBoundingClientRect().height;if(top+height>window.innerHeight-12){top=Math.max(12,rect.top-height-10);popup.style.top=`${top}px`}}
     popup.querySelector(".teacher-speak")?.addEventListener("click",()=>speakNote(note)); popup.querySelector(".teacher-note-close").onclick=()=>closeTeacherPopup();
     popup.focus({preventScroll:true});
   }
   function setMode(mode){state.mode=mode;state.vocabFlipped=false;findIndex=0;save();render()}
-  function scoreQuestion(button){
-    const q=data.questions.find(x=>x.id===button.dataset.q), chosen=Number(button.dataset.option), card=button.closest(".reading-question"), ok=chosen===q.answer;
-    state.answered[q.id]=chosen;
-    if(!ok&&!state.wrong.includes(q.id))state.wrong.push(q.id);
-    if(ok)state.wrong=state.wrong.filter(x=>x!==q.id);
-    save(); card.querySelectorAll("button").forEach((b,n)=>{b.disabled=true;if(n===q.answer)b.classList.add("correct")});
-    if(!ok)button.classList.add("wrong");
-    card.querySelector(".reading-feedback").textContent=(ok?"答對。":"未正確。")+q.why;
-  }
   function bind(){
-    stage.querySelectorAll("[data-teacher-note]").forEach(button=>button.onclick=()=>openTeacherPopup(button));
-    stage.querySelectorAll("[data-paragraph-focus]").forEach(button=>button.onclick=()=>{const note=stage.querySelector(`#paragraph-focus-${button.dataset.paragraphFocus}`), open=note.hidden; note.hidden=!open;button.setAttribute("aria-expanded",String(open));});
-    stage.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>scoreQuestion(b));
     stage.querySelectorAll("[data-textbook-answer-toggle]").forEach(button=>button.onclick=()=>{const answer=stage.querySelector(`#textbook-answer-${button.dataset.textbookAnswerToggle}`),show=answer.hidden;answer.hidden=!show;button.setAttribute("aria-expanded",String(show));button.textContent=show?"答案を隠す / 隱藏答案":"答案を見る / 顯示答案";});
     stage.querySelectorAll("[data-textbook-model-toggle]").forEach(button=>button.onclick=()=>{const answer=stage.querySelector(`#${button.dataset.textbookModelToggle}`),show=answer.hidden;answer.hidden=!show;button.setAttribute("aria-expanded",String(show));button.textContent=show?"參考回答例を隠す":"參考回答例を見る";});
     stage.querySelectorAll("[data-textbook-draft]").forEach(input=>{const key=input.dataset.textbookDraft;input.value=state.textbookDrafts?.[key]||"";const counter=input.closest("#teacher-writing")?.querySelector(".teacher-writing-count");const count=()=>{if(counter)counter.textContent=`${Array.from(input.value.replace(/\s/g,"")).length} 字 · 目標約400字（不計空白）`;};count();input.oninput=()=>{state.textbookDrafts={...(state.textbookDrafts||{}),[key]:input.value};count();save();};});
@@ -214,17 +201,21 @@ document.addEventListener("DOMContentLoaded", () => {
     readingExam.bind(stage);
     stage.querySelectorAll("[data-clear-wrong]").forEach(b=>b.onclick=()=>{state.wrong=state.wrong.filter(x=>x!==b.dataset.clearWrong);save();render()});
   }
-  function render(){closeTeacherPopup({restoreFocus:false});document.querySelectorAll("[data-reading-mode]").forEach(b=>b.classList.toggle("active",b.dataset.readingMode===state.mode));stage.innerHTML=(renderers[state.mode]||original)();bind()}
-  document.querySelectorAll("[data-reading-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.readingMode));
-  document.querySelector("#font-down").onclick=()=>{state.font=Math.max(0,state.font-1);save();render()};
-  document.querySelector("#font-up").onclick=()=>{state.font=Math.min(2,state.font+1);save();render()};
-  document.querySelector("#furigana-toggle").onclick=e=>{state.furigana=!state.furigana;e.currentTarget.textContent=`假名 ${state.furigana?'ON':'OFF'}`;save();render()};
-  document.querySelector("#furigana-toggle").textContent=`假名 ${state.furigana?'ON':'OFF'}`;
+  function render(){reader.renderPractice()}
   document.addEventListener("pointerdown",e=>{if(notePopup&&!notePopup.contains(e.target)&&!activeNoteButton?.contains(e.target))closeTeacherPopup({restoreFocus:false})});
-  document.addEventListener("scroll",e=>{if(!notePopup||!(e.target instanceof Element)||!e.target.closest(".teacher-note-popup"))closeTeacherPopup({restoreFocus:false})},true);
-  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&notePopup){e.preventDefault();closeTeacherPopup();return}if(e.target.closest("input,textarea,select,button,summary,a,.exercise-question-help"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
-  const teacherMode=new URLSearchParams(location.search).get("mode");
-  if(["questions","teacher"].includes(teacherMode))state.mode=teacherMode;
-  render();
-  if(location.hash==="#teacher-writing")document.querySelector("#teacher-writing")?.scrollIntoView({behavior:"instant",block:"start"});
+  document.addEventListener("scroll",e=>{
+    if(!notePopup||e.target instanceof Element&&e.target.closest(".teacher-note-popup"))return;
+    // A click can finish scrolling its target before its queued scroll event arrives.
+    // Keep the newly opened note unless its anchor actually moved afterwards.
+    if(!activeNoteButton||Math.abs(activeNoteButton.getBoundingClientRect().top-noteAnchorTop)>1)closeTeacherPopup({restoreFocus:false});
+  },true);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&notePopup){e.preventDefault();closeTeacherPopup();return}if(stage.closest("[hidden]")||document.body.dataset.readerViewState==="original"&&matchMedia("(max-width: 959px)").matches||e.target.closest("input,textarea,select,button,summary,a,.exercise-question-help,.exercise-question-guidance"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
+  const reader=window.JPY5UnifiedReading.setup({
+    data,state,save,original,renderers,bindPractice:bind,setMode,prompt:questionRuby,option:optionText
+  });
+  reader.start();
+  document.querySelector("#reading-stage").addEventListener("click",event=>{
+    const button=event.target.closest("[data-teacher-note]");
+    if(button)openTeacherPopup(button);
+  });
 });

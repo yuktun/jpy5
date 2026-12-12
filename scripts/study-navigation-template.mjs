@@ -1,0 +1,76 @@
+export const lessons = {
+  13: "ゲッキョク株式会社",
+  14: "海外で日本のテレビアニメが受けるわけ",
+  15: "働かない「働きアリ」",
+  16: "2万5千人の個人情報が流出 ― MNK社のカード会員",
+  17: "暦",
+  18: "鉛筆削り（あるいは幸運としての渡辺昇①）",
+  19: "ロボットコンテスト―ものづくりは人づくり―",
+  20: "尺八で日本文化を理解"
+};
+
+const sections = [
+  ["vocabulary", "生字"], ["notes", "文法"], ["reading", "閱讀"], ["textbook", "聽力"], ["review", "練習"]
+];
+const groups = [
+  { label: "文法工具", entries: [["notes", "文法筆記"], ["flashcards", "記憶卡"]] },
+  { label: "練習工具", entries: [["review", "本課練習"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]] }
+];
+
+export function buildStudyHeader(navigation, lesson, route) {
+  const { hubs, routes } = navigation;
+  const group = groups.find(({ entries }) => entries.some(([module]) => module === route));
+  const section = group?.entries[0][0] ?? route;
+  const sectionLink = ([module, label]) => {
+    const href = routes[lesson]?.[module];
+    if (!href) return "";
+    const active = module === section ? ' class="active"' : "";
+    const current = module === route ? ' aria-current="page"' : "";
+    return `<a href="${href}"${active}${current}>${label}</a>`;
+  };
+  const lessonLink = target => {
+    const href = routes[target]?.[route] ?? hubs[target];
+    const current = target === lesson ? ' aria-current="page"' : "";
+    return `<a href="${href}" data-lesson-target="${target}"${current}>第 ${target} 課<span lang="ja">${lessons[target]}</span></a>`;
+  };
+  const groupNav = group ? `
+  <nav class="book-secondary-nav" aria-label="${group.label}">${group.entries.map(([module, label]) => {
+    const current = module === route ? ' class="active" aria-current="page"' : "";
+    return `<a href="${routes[lesson][module]}"${current}>${label}</a>`;
+  }).join("")}</nav>` : "";
+  return `<header class="site-header book-study-header">
+  <div class="book-study-top">
+    <a class="book-course-link" href="index.html#lessons">← 課程</a>
+    <details class="book-lesson-picker">
+      <summary><span>第 ${lesson} 課</span><span class="book-current-title" lang="ja">${lessons[lesson]}</span></summary>
+      <nav class="book-lesson-menu" aria-label="切換課次">
+        <a class="book-hub-link" href="${hubs[lesson]}">本課總覽</a>
+        ${navigation.lessons.map(lessonLink).join("\n        ")}
+      </nav>
+    </details>
+    <details class="book-display" hidden>
+      <summary aria-label="字體大小">Aa</summary>
+      <div class="book-display-panel" role="group" aria-label="學習頁文字大小">
+        <p>文字大小</p>
+        <div>
+          <button type="button" data-study-size="small" aria-pressed="false">較小</button>
+          <button type="button" data-study-size="normal" aria-pressed="true">標準</button>
+          <button type="button" data-study-size="large" aria-pressed="false">較大</button>
+        </div>
+      </div>
+    </details>
+    <details class="site-utilities">
+      <summary>工具</summary>
+      <div class="site-utility-panel">
+        <nav class="site-nav" aria-label="網站導覽"><a href="index.html">首頁</a><a href="index.html#lessons">課程</a><a href="articles.html">文章</a></nav>
+        <label class="theme-control">主題<select data-theme-select aria-label="頁面主題"><option value="auto">自動</option><option value="light">光亮</option><option value="dark">深色</option></select></label>
+        <div data-offline-slot></div>
+        <a class="site-account-link" href="index.html#account">進度同步</a>
+      </div>
+    </details>
+  </div>
+  <nav class="lesson-quick-switcher" aria-label="第 ${lesson} 課學習導覽">
+    <div class="lesson-quick-sections">${sections.map(sectionLink).join("")}</div>
+  </nav>${groupNav}
+</header>`;
+}

@@ -1,3 +1,4 @@
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile, mkdir} from 'node:fs/promises';
@@ -36,11 +37,12 @@ try {
     const delayNavigation = async route => { await navigationReady; await route.continue(); };
     await page.route('**/assets/lesson-navigation.json',delayNavigation);
     await page.goto(`${base}/chapter-${lesson}-textbook.html`,{waitUntil:'domcontentloaded'});
-    await page.getByRole('button',{name:'聆聽第二部分',exact:true}).click();
-    assert.equal(await page.locator('.lesson-quick-switcher').count(),0);
+    await chooseListeningMode(page, "comprehension");
+    assert.equal(await page.locator('.lesson-quick-switcher').count(),1,'Static lesson navigation is available before the JSON request returns');
     await page.locator('.listening-part-nav a').first().click();
     release();
-    await page.locator('.lesson-quick-switcher').waitFor();
+    await page.waitForFunction(lesson => JSON.parse(localStorage.getItem('jpy5-navigation-last-visit-v1'))?.lesson === lesson, lesson);
+    assert.equal(await page.locator('.lesson-quick-switcher').count(),1,'Navigation validation must preserve the original header');
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
     const heading = await page.locator('#listening-part-1-title').boundingBox();
     const navigation = await page.locator('.lesson-quick-switcher').boundingBox();
@@ -73,7 +75,7 @@ try {
         assert.equal(await page.locator('#listening-part-2 textarea').first().inputValue(),'之前的表現答案');
       }
       const entry = page.getByRole('button',{name:'聆聽第二部分',exact:true});
-      await entry.click();
+      await chooseListeningMode(page, "comprehension");
       assert.equal(await entry.evaluate(button=>button.classList.contains('active')),true);
       assert.match(await page.locator('.listening-part-two-heading h2').innerText(),/2\. 聞いてみよう/);
       assert.equal(await page.locator('.listening-part-nav a').count(),2);
@@ -121,8 +123,8 @@ try {
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`L${lesson} ${width}px overflow`);
       await page.locator('#furigana-toggle').click();
       for (let part=1;part<=2;part++) assert.equal(await page.locator(`#listening-part-${part} textarea`).first().inputValue(),`答案 L${lesson} ${part} ${width}`);
-      await page.locator('[data-mode="dialogue"]').click();
-      await entry.click();
+      await chooseListeningMode(page, "dialogue");
+      await chooseListeningMode(page, "comprehension");
       await page.reload();
       for (let part=1;part<=2;part++) assert.equal(await page.locator(`#listening-part-${part} textarea`).first().inputValue(),`答案 L${lesson} ${part} ${width}`);
       assert.equal(await page.locator('.reference-answer:not([hidden])').count(),0);

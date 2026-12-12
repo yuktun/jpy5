@@ -42,6 +42,7 @@
       }
       const player = {
         cancel,
+        get playingSegment() { return Boolean(range); },
         play(target) {
           if (!target || !Number.isFinite(target.start) || !Number.isFinite(target.end) || target.end <= target.start) return;
           // Keep the active media alive when switching; pausing produces stale

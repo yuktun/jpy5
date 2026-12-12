@@ -1,4 +1,6 @@
+import {chooseListeningMode} from "./listening-study-test-helpers.mjs";
 import assert from "node:assert/strict";
+import { toggleReadingFurigana } from "./reading-reader-test-helpers.mjs";
 import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
@@ -66,7 +68,7 @@ try {
     assert.match(await saying.locator(".teacher-addition-correction").textContent(),/並不表示現在已沒有感動/);
     await noOverflow("dialogue");
     await page.screenshot({path:resolve(folder,`dialogue-${width}.png`),fullPage:true});
-    await page.locator('[data-mode="activities"]').click();
+    await chooseListeningMode(page, 'activities');
     assert.equal(await page.locator(".teacher-addition").count(),6);
     await page.locator(".teacher-addition summary").first().focus();
     await page.keyboard.press("Enter");
@@ -104,13 +106,14 @@ try {
     assert.equal(await draft.inputValue(),"日本語\n学習 😀");
     assert.equal(await page.locator('[data-textbook-draft="activity-kanji-lookup"]').inputValue(),"辞書で調べます。");
     assert.equal(await page.locator(".textbook-model-answer:not([hidden])").count(),0);
-    await page.locator("#furigana-toggle").click();
-    assert.equal(await page.locator("#teacher-writing ruby").count(),0);
+    await toggleReadingFurigana(page);
+    assert.equal(await page.locator("#teacher-writing rt:visible").count(),0);
     assert.equal(await draft.inputValue(),"日本語\n学習 😀");
-    await page.locator("#furigana-toggle").click();
+    await toggleReadingFurigana(page);
     await noOverflow("writing");
     await page.locator("#teacher-writing").screenshot({path:resolve(folder,`writing-${width}.png`)});
     await page.goto(`${base}/chapter-13-vocabulary.html`);
+    await page.locator('[data-vocab-list-toggle]').click();
     await page.locator("#vocab-search").fill("逆さま");
     assert.equal(await page.locator(".teacher-addition").count(),1);
     await page.locator(".teacher-addition summary").focus();
@@ -127,7 +130,9 @@ try {
   assert.equal(await page.locator("[data-teacher-grammar]").count(),11);
   assert((await page.locator(".grammar-card").count())>0);
   await page.goto(`${base}/chapter-13-notes.html`);
+  await page.locator('.book-study-header .site-utilities > summary').click();
   await page.locator('[data-theme-select]').selectOption("dark");
+  await page.locator('.book-study-header .site-utilities > summary').click();
   await page.locator(".teacher-addition").first().evaluate(node=>node.open=true);
   await page.locator(".grammar-card").first().screenshot({path:resolve(folder,"grammar-dark.png")});
   assert.deepEqual(errors,[]);

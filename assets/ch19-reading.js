@@ -1,5 +1,5 @@
 document.addEventListener("DOMContentLoaded", () => {
-  const data=window.JPY5_READING, stage=document.querySelector("#reading-stage");
+  const data=window.JPY5_READING, stage=document.querySelector("#reading-practice-stage");
   const defaults=()=>({mode:"original",font:1,furigana:true,answered:{},wrong:[],vocabIndex:0,vocabFlipped:false,attempts:[],examAnswers:{},sourceNotes:{},textbookDrafts:{},questionResults:{}});
   let state={...defaults(),...JPY5.read("reading",{})}, findIndex=0;
   state.examAnswers=state.examAnswers||{};
@@ -42,11 +42,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const help=id=>window.JPY5ExerciseHelp?.render(`reading:${id}`)||"";
   const questionText=q=>esc(q.q);
   const optionText=(q,option)=>esc(option);
-  function original(){
+  function originalPassage(){
     return shell(ruby(data.title),`閱讀〈${ruby(data.title)}〉：${data.paragraphs.length} 段視覺核對原文。`,`<article class="reading-paper" style="--reading-size:${[.98,1.1,1.24][state.font]}rem"><div class="reading-badge">第19課</div>${data.paragraphs.map(p=>`<p data-paragraph="${p.id}">${ruby(p.jp)}</p>`).join("")}<footer>（${ruby(data.author)}）</footer></article>`);
-  }
-  function translation(){
-    return shell("繁體中文翻譯","每段中文下方附有完整日文原文；翻譯為編輯補充，非教材印刷中譯。 點按日文句子，只播放該句原聲；再按可重播。",`<div class="translation-list" style="--reading-size:${[.98,1.1,1.24][state.font]}rem">${data.paragraphs.map(p=>`<article data-reading-paragraph="${p.id}"><span>0${p.id}</span><p>${esc(p.zh)}<span class="translation-original" lang="ja">${ruby(p.jp)}</span></p></article>`).join("")}</div>`);
   }
   function sourcePassage(question){
     const paragraph=data.paragraphs.find(item=>item.id===question.paragraph);
@@ -94,7 +91,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const qs=data.questions.filter(q=>state.wrong.includes(q.id)),words=data.vocab.filter((_,i)=>state.wrong.includes('v'+i));
     return shell("錯題重溫","重新作答可更新掌握；查看解釋本身不會當作答對。",qs.length||words.length?'<div class="mistake-list">'+qs.map(q=>`<article><span>應用程式閱讀練習 · 第 ${q.paragraph} 段</span><h3>${questionText(q)}</h3>${help(q.id)}<button class="chip" data-review-question="${q.id}">重新作答</button><details><summary>查看答案與原文依據（不計掌握）</summary><p>${optionText(q,q.options[q.answer])}</p><p>${esc(q.why)}</p>${sourcePassage(q)}</details></article>`).join('')+words.map(([jp,zh])=>'<article><span>單字重溫</span><h3>'+ruby(jp)+'</h3><p>'+esc(zh)+'</p></article>').join('')+'</div>':'<div class="empty-state"><h2>暫時沒有錯題</h2><p>App閱讀練習、模擬考試錯題及標記的單字會出現在這裏。</p></div>');
   }
-  const renderers={original,translation,source:sourceQuestions,practice:questionCards,find:findAnswers,vocab,exam,mistakes};
+  function original(){return window.JPY5UnifiedReading.render({passage:originalPassage(),teacher:"",data,state,lesson:19,sourceParagraphs:null});}
+  const renderers={source:sourceQuestions,practice:questionCards,find:findAnswers,vocab,exam,mistakes};
   function setMode(mode){state.mode=mode;state.vocabFlipped=false;findIndex=0;save();render()}
   function scoreQuestion(button){
     const q=data.questions.find(x=>x.id===button.dataset.q);if(!q)return;
@@ -117,12 +115,10 @@ document.addEventListener("DOMContentLoaded", () => {
     readingExam.bind(stage);
 
   }
-  function render(){document.querySelectorAll("[data-reading-mode]").forEach(b=>b.classList.toggle("active",b.dataset.readingMode===state.mode));stage.innerHTML=(renderers[state.mode]||original)();bind()}
-  document.querySelectorAll("[data-reading-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.readingMode));
-  document.querySelector("#font-down").onclick=()=>{state.font=Math.max(0,state.font-1);save();render()};
-  document.querySelector("#font-up").onclick=()=>{state.font=Math.min(2,state.font+1);save();render()};
-  document.querySelector("#furigana-toggle").onclick=e=>{state.furigana=!state.furigana;e.currentTarget.textContent=`假名 ${state.furigana?'ON':'OFF'}`;save();render()};
-  document.querySelector("#furigana-toggle").textContent=`假名 ${state.furigana?'ON':'OFF'}`;
-  document.addEventListener("keydown",e=>{if(e.target.matches("input,textarea,select,summary")||e.target.closest(".exercise-question-help"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
-  render();
+  function render(){reader.renderPractice()}
+  document.addEventListener("keydown",e=>{if(stage.closest("[hidden]")||document.body.dataset.readerViewState==="original"&&matchMedia("(max-width: 959px)").matches||e.target.closest("input,textarea,select,button,summary,a,.exercise-question-help,.exercise-question-guidance"))return;if(state.mode==="vocab"&&e.code==="Space"){e.preventDefault();state.vocabFlipped=!state.vocabFlipped;save();render()}if(state.mode==="vocab"&&["ArrowLeft","ArrowRight"].includes(e.key)){state.vocabIndex=(state.vocabIndex+(e.key==="ArrowRight"?1:data.vocab.length-1))%data.vocab.length;state.vocabFlipped=false;save();render()}});
+  const reader=window.JPY5UnifiedReading.setup({
+    data,state,save,original,renderers,bindPractice:bind,setMode,prompt:questionText,option:optionText,recordAnswer:setAnswer
+  });
+  reader.start();
 });

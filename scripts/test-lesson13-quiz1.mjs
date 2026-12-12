@@ -103,7 +103,7 @@ try{
  const offlinePage=await offlineContext.newPage();
  await offlinePage.goto(base+'/chapter-13-review.html');
  await offlinePage.waitForFunction(()=>!!navigator.serviceWorker.controller&&document.querySelector('.pwa-status')?.dataset.state==='online');
- await offlinePage.locator('.pwa-status').click();await offlinePage.locator('[data-offline-download]').click();
+ await offlinePage.locator('.site-utilities > summary').click();await offlinePage.locator('.pwa-status').click();await offlinePage.locator('[data-offline-download]').click();
  await offlinePage.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready',null,{timeout:90000});
  await offlineContext.setOffline(true);await offlinePage.reload();
  await offlinePage.waitForSelector('[data-quiz13-question]',{state:'attached'});
