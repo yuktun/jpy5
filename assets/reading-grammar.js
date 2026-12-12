@@ -2,10 +2,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const data = window.JPY5_READING_GRAMMAR;
   const stage = document.querySelector("#reading-stage");
   const dialog = document.querySelector("[data-grammar-dialog]");
-  if (!data?.sentences || !data.sources || !stage || !dialog || !dialog.showModal) return;
+  if (!data?.sentences || !data.sources || !stage || !dialog || !dialog.show) return;
 
-  const title = dialog.querySelector("h2");
   const content = dialog.querySelector("[data-grammar-content]");
+  const analyses = dialog.querySelector("[data-grammar-analyses]");
+  const closeButton = dialog.querySelector("[data-grammar-close]");
+  const mobileTabs = document.querySelector(".reader-mobile-tabs");
   const matchesByHit = new WeakMap();
   const books = { "初級 I": "beginner-1", "初級 II": "beginner-2", "中級 I": "intermediate-1" };
   const circledNumbers = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
@@ -13,9 +15,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let grammarEnabled = false;
   let restoreSentences = false;
   let syncingSentenceToggle = false;
-  let returnFocus = null;
-  let returnScroll = null;
-  let backdropPressed = false;
+  let activeHit = null;
 
   function element(tag, className, text) {
     const node = document.createElement(tag);
@@ -87,9 +87,11 @@ document.addEventListener("DOMContentLoaded", () => {
         parent.dataset.grammarHit = [...new Set(matches.map(match => match.key))].join(" ");
         parent.setAttribute("role", "button");
         parent.setAttribute("aria-haspopup", "dialog");
+        parent.setAttribute("aria-controls", dialog.id);
+        parent.setAttribute("aria-expanded", "false");
         parent.setAttribute("aria-label", tappedText);
         parent.tabIndex = 0;
-        matchesByHit.set(parent, { matches, tappedText });
+        matchesByHit.set(parent, matches);
         fragment.append(parent);
       }
       while (partIndex < parts.length && parts[partIndex].start < end) {
@@ -134,11 +136,14 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const sentence of stage.querySelectorAll(".translation-original [data-reading-sentence]")) {
       annotate(sentence, data.sentences[sentence.dataset.readingSentence]);
     }
+    for (const [index, hit] of stage.querySelectorAll("[data-grammar-hit]").entries()) {
+      hit.classList.toggle("reading-grammar-hit-alternate", index % 2 === 1);
+    }
   }
 
   function exitGrammar() {
     grammarEnabled = false;
-    if (dialog.open) dialog.close();
+    closeGrammar();
     const parents = new Set();
     for (const hit of stage.querySelectorAll("[data-grammar-hit]")) {
       parents.add(hit.parentElement);
@@ -148,7 +153,7 @@ document.addEventListener("DOMContentLoaded", () => {
     refresh();
   }
 
-  function referenceLink(ref, explanatoryPattern) {
+  function referenceLink(ref, badge = false) {
     let href;
     if (ref.schoolYear === 5) {
       href = `chapter-${ref.lesson}-notes.html#ch${ref.lesson}-grammar-${encodeURIComponent(ref.id)}`;
@@ -158,22 +163,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const lessonKey = `y${ref.schoolYear}-${book}-l${String(ref.lesson).padStart(2, "0")}`;
       href = `https://yuktun.github.io/japanese-study/#/lesson/${lessonKey}/grammar?item=${encodeURIComponent(ref.id)}`;
     }
-    const link = element("a", "reading-grammar-reference");
+    const link = element("a", badge ? "reading-grammar-reference reading-grammar-badge" : "reading-grammar-reference");
     link.href = href;
     link.target = "_blank";
     link.rel = "noopener";
     link.dataset.grammarReference = ref.id;
     link.dataset.grammarReferencePattern = ref.pattern;
-    const order = circledNumbers[ref.sourceOrder - 1] || ` ${ref.sourceOrder}`;
-    const reference = `第 ${ref.schoolYear} 學年 · ${ref.book} · 第 ${ref.lesson} 課 · 文法${order}`;
+    const order = circledNumbers[ref.sourceOrder - 1] || ref.sourceOrder;
+    const bookLabel = ref.book.replace(/ II$/, "Ⅱ").replace(/ I$/, "Ⅰ");
+    const reference = `第${ref.schoolYear}學年 · ${bookLabel} · 第${ref.lesson}課 · ${order}`;
     const label = element("span", "reading-grammar-reference-label", reference);
     const arrow = element("span", null, " ↗");
     arrow.setAttribute("aria-hidden", "true");
-    const line = element("span");
-    line.append(label, arrow);
-    link.append(line);
-    const normalizePattern = pattern => pattern.normalize("NFKC").replace(/\s/g, "").replace(/〜/g, "~");
-    if (ref.related || normalizePattern(ref.pattern) !== normalizePattern(explanatoryPattern)) {
+    link.append(label, arrow);
+    if (badge) link.title = `重溫原課 · ${ref.pattern}`;
+    else {
       const pattern = element("span", "reading-grammar-reference-pattern", ref.pattern);
       pattern.lang = "ja";
       link.append(pattern);
@@ -181,58 +185,115 @@ document.addEventListener("DOMContentLoaded", () => {
     return link;
   }
 
-  function analysis({ text, key, note }, headingText) {
+  function analysis({ text, key, note }, index) {
     const source = data.sources[key];
     const section = element("section", "reading-grammar-analysis");
     section.dataset.grammarAnalysis = key;
-    const primary = [];
-    const related = [];
-    for (const ref of source.refs) {
-      const link = referenceLink(ref, source.pattern);
-      if (link) (ref.related ? related : primary).push(link);
-    }
-    if (primary.length) section.append(...primary);
-    else section.append(element("span", "reading-grammar-supplement", "本文補充"));
+    const primary = source.refs.find(ref => !ref.related);
+    const badge = primary && referenceLink(primary, true);
+    section.append(badge || element("span", "reading-grammar-badge", "本文補充"));
 
-    const pattern = element("h3", null, source.pattern);
-    pattern.lang = "ja";
-    section.append(pattern);
-    if (text !== headingText) {
-      const match = element("p", "reading-grammar-match", text);
-      match.lang = "ja";
-      section.append(match);
+    // A standalone plain-form ending can be shown by itself (e.g. らしい).
+    const ending = source.pattern.match(/^普通形＋([ぁ-ゖ]{2,})$/)?.[1];
+    const term = ending && text.endsWith(ending) ? ending : text;
+    const heading = element(index === 0 ? "h2" : "h3", null, term);
+    if (index === 0) heading.id = "reading-grammar-title";
+    heading.lang = "ja";
+    section.append(heading, element("p", "reading-grammar-meaning", source.gloss || note));
+    if (source.gloss) section.append(element("p", "reading-grammar-note", note));
+    const usage = element("p", "reading-grammar-usage");
+    if (source.pattern !== term) {
+      const pattern = element("span", "reading-grammar-pattern", source.pattern);
+      pattern.lang = "ja";
+      usage.append(pattern, " ");
     }
-    const notes = element("dl");
-    notes.append(element("dt", null, "本句意思"), element("dd", null, note),
-      element("dt", null, "用法"), element("dd", null, source.explanation));
-    section.append(notes);
+    usage.append(source.explanation);
+    section.append(usage);
 
-    if (related.length) {
+    const extra = source.refs.filter(ref => ref !== primary).map(ref => referenceLink(ref)).filter(Boolean);
+    if (extra.length) {
       const extension = element("details", "reading-grammar-related");
-      extension.append(element("summary", null, "延伸重溫 · 相關句型"), ...related);
+      extension.append(element("summary", null, "延伸重溫"), ...extra);
       section.append(extension);
     }
     return section;
   }
 
-  function openGrammar(hit) {
-    const annotation = matchesByHit.get(hit);
-    if (!grammarEnabled || !annotation || dialog.open) return;
-    const { matches, tappedText } = annotation;
-    // A run between overlapping matches can be just a suffix of a familiar phrase.
-    const shortest = matches.reduce((current, match) => match.text.length < current.text.length ? match : current);
-    const headingText = matches.some(match => match.text === tappedText) ? tappedText : shortest.text;
-    title.textContent = headingText;
-    content.replaceChildren(...matches.map(match => analysis(match, headingText)));
-    returnFocus?.removeAttribute("data-grammar-open");
-    returnFocus = hit;
-    hit.setAttribute("data-grammar-open", "");
-    returnScroll = [window.scrollX, window.scrollY];
+  function viewportBounds() {
+    const margin = 12;
+    const viewport = window.visualViewport;
     const root = document.documentElement;
-    root.classList.toggle("reading-grammar-scrollbar", window.innerWidth > root.clientWidth);
-    dialog.showModal();
+    const left = (viewport?.offsetLeft ?? 0) + margin;
+    const right = Math.min((viewport?.offsetLeft ?? 0) + (viewport?.width ?? root.clientWidth), root.clientWidth) - margin;
+    let top = (viewport?.offsetTop ?? 0) + margin;
+    let bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? root.clientHeight) - margin;
+    const tabs = mobileTabs?.getBoundingClientRect();
+    const dock = document.querySelector(".reading-audio-dock")?.getBoundingClientRect();
+    if (tabs?.height && tabs.bottom > top && tabs.top < bottom) top = tabs.bottom + margin;
+    if (dock?.height && dock.top < bottom && dock.bottom > top) bottom = dock.top - margin;
+    return { left, right, top, bottom };
+  }
+
+  function anchorLine(hit, bounds, point) {
+    const lines = Array.from(hit.getClientRects()).filter(rect =>
+      rect.width > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom);
+    if (!point || lines.length < 2) return lines[0];
+    const distance = rect => Math.hypot(
+      Math.max(rect.left - point.clientX, point.clientX - rect.right, 0),
+      Math.max(rect.top - point.clientY, point.clientY - rect.bottom, 0));
+    return lines.reduce((nearest, rect) => distance(rect) < distance(nearest) ? rect : nearest);
+  }
+
+  function setActiveHit(hit) {
+    activeHit?.removeAttribute("data-grammar-open");
+    activeHit?.setAttribute("aria-expanded", "false");
+    activeHit = hit;
+    hit?.setAttribute("data-grammar-open", "");
+    hit?.setAttribute("aria-expanded", "true");
+  }
+
+  function closeGrammar(restoreFocus = false) {
+    const hit = activeHit;
+    setActiveHit(null);
+    if (dialog.open) dialog.close();
+    if (restoreFocus && hit?.isConnected) hit.focus({ preventScroll: true });
+  }
+
+  function openGrammar(hit, point) {
+    const matches = matchesByHit.get(hit);
+    if (!grammarEnabled || !matches) return;
+    if (activeHit === hit && dialog.open) {
+      closeGrammar(true);
+      return;
+    }
+
+    const bounds = viewportBounds();
+    const anchor = anchorLine(hit, bounds, point);
+    if (!anchor) return;
+    const gap = 8;
+    const width = Math.min(360, bounds.right - bounds.left);
+    const below = Math.max(bounds.top, anchor.bottom + gap);
+    const above = Math.min(bounds.bottom, anchor.top - gap);
+    const belowRoom = bounds.bottom - below;
+    const aboveRoom = above - bounds.top;
+    if (Math.max(belowRoom, aboveRoom) <= 0) return;
+
+    analyses.replaceChildren(...matches.map(analysis));
+    setActiveHit(hit);
     content.scrollTop = 0;
-    backdropPressed = false;
+    dialog.style.width = `${width}px`;
+    dialog.style.left = `${Math.max(bounds.left, Math.min(anchor.left, bounds.right - width))}px`;
+    dialog.style.maxHeight = `${bounds.bottom - bounds.top}px`;
+    dialog.style.top = `${bounds.top}px`;
+    dialog.style.bottom = "auto";
+    if (!dialog.open) dialog.show();
+
+    const fitBelow = belowRoom >= dialog.getBoundingClientRect().height || belowRoom >= aboveRoom;
+    dialog.style.maxHeight = `${fitBelow ? belowRoom : aboveRoom}px`;
+    dialog.style.top = fitBelow ? `${below}px` : "auto";
+    // Pin the bottom edge above the same line when a reference expands.
+    dialog.style.bottom = fitBelow ? "auto" : `${document.documentElement.clientHeight - above}px`;
+    closeButton.focus({ preventScroll: true });
   }
 
   stage.addEventListener("click", event => {
@@ -252,7 +313,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const hit = event.target.closest("[data-grammar-hit]");
       if (!hit) return;
       event.stopPropagation();
-      openGrammar(hit);
+      openGrammar(hit, event.detail ? event : null);
     }
   }, true);
 
@@ -266,32 +327,38 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  function isBackdrop(event) {
-    if (event.target !== dialog) return false;
-    const { left, right, top, bottom } = dialog.getBoundingClientRect();
-    return event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom;
-  }
-
-  dialog.addEventListener("pointerdown", event => { backdropPressed = isBackdrop(event); });
-  dialog.addEventListener("click", event => {
-    if (event.target.closest("[data-grammar-close]") || (backdropPressed && isBackdrop(event))) dialog.close();
-    backdropPressed = false;
-  });
-  // Do not pass modal keystrokes to the reading practice shortcuts.
+  closeButton.addEventListener("click", () => closeGrammar(true));
   dialog.addEventListener("keydown", event => event.stopPropagation());
-  dialog.addEventListener("close", () => {
-    if (dialog.open) return;
-    document.documentElement.classList.remove("reading-grammar-scrollbar");
-    returnFocus?.removeAttribute("data-grammar-open");
-    const focus = returnFocus?.isConnected ? returnFocus : stage.querySelector("[data-reader-grammar]");
-    focus?.focus({ preventScroll: true });
-    if (returnScroll && (window.scrollX !== returnScroll[0] || window.scrollY !== returnScroll[1])) {
-      window.scrollTo({ left: returnScroll[0], top: returnScroll[1], behavior: "instant" });
-    }
-    returnFocus = null;
-    returnScroll = null;
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    closeGrammar(true);
   });
+  dialog.addEventListener("close", () => {
+    if (!dialog.open) setActiveHit(null);
+  });
+  document.addEventListener("keydown", event => {
+    if (!dialog.open || event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    closeGrammar(true);
+  }, true);
+  document.addEventListener("click", event => {
+    if (dialog.open && !dialog.contains(event.target) && !event.target.closest("[data-grammar-hit]")) closeGrammar();
+  }, true);
+  window.addEventListener("scroll", event => {
+    if (event.target instanceof Node && dialog.contains(event.target)) return;
+    closeGrammar();
+  }, true);
+  window.addEventListener("resize", () => closeGrammar());
+  window.visualViewport?.addEventListener("resize", () => closeGrammar());
+  window.visualViewport?.addEventListener("scroll", () => closeGrammar());
 
-  new MutationObserver(refresh).observe(stage, { childList: true, subtree: true });
+  new MutationObserver(() => closeGrammar()).observe(document.body, {
+    attributeFilter: ["data-reader-view-state"]
+  });
+  new MutationObserver(() => {
+    if (activeHit && !stage.contains(activeHit)) closeGrammar();
+    refresh();
+  }).observe(stage, { childList: true, subtree: true });
   refresh();
 });

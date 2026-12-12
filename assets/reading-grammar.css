@@ -1,150 +1,161 @@
+.focus-reader {
+  --reading-grammar-blue: #14538b;
+  --reading-grammar-teal: #006b62;
+  --reading-grammar-border: #779cc7;
+}
+
+html[data-theme="dark"] .focus-reader {
+  --reading-grammar-blue: #92c5ff;
+  --reading-grammar-teal: #7de0c0;
+  --reading-grammar-border: #a7c2e8;
+}
+
 .reading-grammar-hit {
-  padding-block: .17em;
+  --grammar-hit-ink: var(--reading-grammar-blue);
+  color: var(--grammar-hit-ink);
   border-radius: 3px;
   cursor: pointer;
-  text-decoration: underline dotted color-mix(in srgb, var(--reader-accent) 72%, transparent);
-  text-decoration-thickness: 1px;
-  text-underline-offset: .21em;
-  text-decoration-skip-ink: none;
+  text-decoration: underline 1px color-mix(in srgb, currentColor 44%, transparent);
+  text-underline-offset: .2em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
-.reading-grammar-hit:focus-visible {
+
+.reading-grammar-hit-alternate { --grammar-hit-ink: var(--reading-grammar-teal); }
+:is(.reader-article-heading, .reader-workspace .translation-original) .reading-grammar-hit rt { color: inherit; }
+
+.focus-reader .reading-grammar-hit:focus-visible {
   background: var(--reader-tint);
   outline-offset: 2px;
 }
+
 .reading-grammar-hit[data-grammar-open] {
-  background: color-mix(in srgb, var(--reader-accent) 24%, var(--reader-white));
-  text-decoration-color: var(--reader-accent);
-  text-decoration-thickness: 2px;
+  background: color-mix(in srgb, var(--grammar-hit-ink) 16%, var(--reader-white));
+  box-shadow: 0 0 0 1px var(--grammar-hit-ink);
 }
 
 @media (hover: hover) {
-  .reading-grammar-hit:hover { background: var(--reader-tint); }
+  .reading-grammar-hit:hover { text-decoration-color: currentColor; }
 }
 
-html:has(.reading-grammar-dialog[open]) { overflow: hidden; }
-html.reading-grammar-scrollbar:has(.reading-grammar-dialog[open]) { scrollbar-gutter: stable; }
 .reading-grammar-dialog {
   position: fixed;
+  z-index: 30;
+  inset: auto;
   box-sizing: border-box;
-  width: min(33rem, calc(100% - 2rem));
-  max-height: min(42rem, calc(100dvh - 2rem));
-  margin: auto;
+  max-width: none;
+  margin: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--reader-line);
-  border-radius: 16px;
+  border: 1px solid var(--reading-grammar-border);
+  border-radius: 12px;
   background: var(--reader-white);
   color: var(--ink);
   box-shadow: var(--shadow);
 }
-.reading-grammar-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-.reading-grammar-dialog::backdrop { background: rgb(20 26 34 / 54%); }
 
-.reading-grammar-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 18px 12px 22px;
-  border-bottom: 1px solid var(--reader-line);
-  background: var(--reader-soft);
-}
-.reading-grammar-head h2 {
-  align-self: center;
-  min-width: 0;
-  margin: 0;
-  color: var(--reader-nav);
-  font: 700 clamp(1.15rem, 3vw, 1.42rem)/1.4 var(--reader-japanese);
-  overflow-wrap: anywhere;
-}
-.reading-grammar-head button {
+.reading-grammar-dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr); }
+
+.reading-grammar-dialog [data-grammar-close] {
+  float: right;
   display: grid;
-  flex: none;
   place-items: center;
   width: 44px;
   height: 44px;
+  margin: -10px -11px 0 3px;
   padding: 0;
-  border: 1px solid var(--reader-line);
-  border-radius: 50%;
-  background: var(--reader-white);
+  border: 0;
+  border-radius: 8px;
   color: var(--reader-nav);
-  font: 400 1.36rem/1 system-ui, sans-serif;
+  background: var(--reader-white);
+  font: 400 1.23rem/1 system-ui, sans-serif;
   cursor: pointer;
 }
-.reading-grammar-head button:hover { background: var(--reader-tint); }
+
+.reading-grammar-dialog [data-grammar-close]:hover { background: var(--reader-tint); }
+.reading-grammar-dialog [data-grammar-close]:focus-visible { outline-offset: -4px; }
 
 .reading-grammar-body {
-  padding: 18px 22px 22px;
+  padding: 15px 17px 16px;
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
   overflow-wrap: anywhere;
 }
+
 .reading-grammar-analysis + .reading-grammar-analysis {
-  margin-top: 16px;
-  padding-top: 16px;
+  margin-top: 13px;
+  padding-top: 13px;
   border-top: 1px solid var(--reader-line);
 }
-.reading-grammar-analysis h3 {
-  margin: 8px 0;
-  color: var(--reader-nav);
-  font: 700 1.1rem/1.55 var(--reader-japanese);
-}
-.reading-grammar-match {
-  margin: 0;
-  color: var(--muted);
-  font: 500 .9rem/1.5 var(--reader-japanese);
-}
-.reading-grammar-supplement {
-  display: inline-block;
-  padding: 3px 8px;
-  border-radius: 6px;
-  color: var(--muted);
-  background: var(--reader-soft);
-  font-size: .81rem;
-  font-weight: 700;
-}
-.reading-grammar-reference {
-  display: grid;
-  align-content: center;
-  min-height: 44px;
-  padding: 7px 10px;
-  border: 1px solid var(--reader-line);
-  border-radius: 8px;
-  background: var(--reader-tint);
-  color: var(--reader-nav);
-  text-decoration: none;
-  font-size: .84rem;
-  font-weight: 750;
-  line-height: 1.5;
-}
-.reading-grammar-reference + .reading-grammar-reference { margin-top: 6px; }
-.reading-grammar-reference:hover { border-color: var(--reader-accent); }
-.reading-grammar-reference-label { text-decoration: underline; text-underline-offset: .16em; }
-.reading-grammar-reference-pattern {
+
+.reading-grammar-analysis :is(h2, h3) {
+  margin: 6px 0;
   color: var(--ink);
-  font: 500 .88rem/1.5 var(--reader-japanese);
+  font: 700 1.13rem/1.45 var(--reader-japanese);
 }
-.reading-grammar-analysis dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 5px 12px;
-  margin: 10px 0 0;
-  font-size: .94rem;
+
+.reading-grammar-analysis p { margin: 6px 0 0; }
+.reading-grammar-meaning {
+  color: var(--reading-grammar-blue);
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1.55;
+}
+
+.reading-grammar-note, .reading-grammar-usage {
+  font-size: .86rem;
   line-height: 1.65;
 }
-.reading-grammar-analysis dt { color: var(--muted); font-weight: 700; }
-.reading-grammar-analysis dd { margin: 0; }
-.reading-grammar-related { margin-top: 8px; }
-.reading-grammar-related summary {
-  padding: 9px 0;
+
+.reading-grammar-usage { color: var(--muted); }
+.reading-grammar-pattern {
+  color: var(--ink);
+  font: 650 .86rem/1.65 var(--reader-japanese);
+}
+
+.reading-grammar-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 999px;
   color: var(--reader-nav);
-  font-size: .88rem;
+  background: var(--reader-tint);
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.reading-grammar-analysis:first-child .reading-grammar-badge { max-width: calc(100% - 37px); }
+.reading-grammar-badge .internet-required { font-size: .68rem; white-space: nowrap; }
+.reading-grammar-reference:hover .reading-grammar-reference-label {
+  text-decoration: underline;
+  text-underline-offset: .14em;
+}
+
+.reading-grammar-related { margin-top: 5px; }
+.reading-grammar-related summary {
+  padding: 4px 0;
+  color: var(--reader-nav);
+  font-size: .8rem;
   font-weight: 700;
   cursor: pointer;
 }
-.reading-grammar-related .reading-grammar-reference { background: var(--reader-white); }
+
+.reading-grammar-related .reading-grammar-reference {
+  display: block;
+  padding: 5px 0;
+  color: var(--reader-nav);
+  font-size: .78rem;
+  line-height: 1.5;
+  text-decoration: none;
+}
+
+.reading-grammar-reference-pattern {
+  display: block;
+  color: var(--ink);
+  font: 500 .84rem/1.5 var(--reader-japanese);
+}
 
 @media (max-width: 540px) {
   .reader-grammar-aids { gap: 5px; }
@@ -152,14 +163,4 @@ html.reading-grammar-scrollbar:has(.reading-grammar-dialog[open]) { scrollbar-gu
     min-height: 44px;
     padding-inline: clamp(5px, 2vw, 11px);
   }
-  .reading-grammar-dialog {
-    inset: auto 0 0;
-    width: 100%;
-    max-width: none;
-    max-height: min(78dvh, 42rem);
-    margin: 0;
-    border-radius: 16px 16px 0 0;
-  }
-  .reading-grammar-head { padding: 8px 12px 8px 16px; }
-  .reading-grammar-body { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
 }
