@@ -1,33 +1,39 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { chromium } from "playwright";
-import { openReadingDisplay, openReadingTools } from "./reading-reader-test-helpers.mjs";
+import { chooseReadingActivity, openReadingDisplay, openReadingTools, showReadingWorkspace } from "./reading-reader-test-helpers.mjs";
 import { mockSegmentMedia } from "./segment-media-fixture.mjs";
 
 // Set JPY5_OLDER_GRAMMAR_MANIFEST to additionally verify against the Years 1–4 checkout.
-// Set JPY5_READING_GRAMMAR_CAPTURE=1 to write screenshots under tmp/reading-grammar-15-popup/.
-const grammarFile = "assets/ch15-reading-grammar-data.js";
-const sandbox = { window: {}, self: {} };
-for (const file of [grammarFile, "assets/ch15-reading-data.js", "assets/reading-sentence-audio-15-data.js", "assets/ch15-data.js", "assets/offline-assets.js"]) {
-  vm.runInNewContext(await readFile(file, "utf8"), sandbox, { filename: file });
+// Set JPY5_READING_GRAMMAR_CAPTURE=1 to write screenshots under tmp/reading-grammar-all/.
+// During authoring, select e.g. JPY5_READING_GRAMMAR_LESSONS=13,14 and optionally
+// JPY5_READING_GRAMMAR_DATA_ONLY=1. Selected runs omit the shared offline download.
+const scopeCounts = new Map([
+  [13, [5, 21]], [14, [5, 19]], [15, [6, 16]], [16, [5, 12]],
+  [17, [6, 26]], [18, [8, 21]], [19, [5, 22]], [20, [5, 23]],
+]);
+const lessonSelection = process.env.JPY5_READING_GRAMMAR_LESSONS;
+const lessons = lessonSelection ? [...new Set(lessonSelection.split(",").map(Number))] : [...scopeCounts.keys()];
+assert(lessons.length && lessons.every(lesson => scopeCounts.has(lesson)), "Select reading lessons 13–20");
+const dataOnly = process.env.JPY5_READING_GRAMMAR_DATA_ONLY === "1";
+const grammarFile = lesson => `assets/ch${lesson}-reading-grammar-data.js`;
+const grammarLessonFile = lesson => lesson === 13 ? "assets/data.js" : `assets/ch${lesson}-data.js`;
+const grammarReadingFile = lesson => lesson === 13 ? "assets/reading-data.js" : `assets/ch${lesson}-reading-data.js`;
+const timingFile = lesson => lesson === 13 ? "assets/reading-sentence-audio-data.js" : `assets/reading-sentence-audio-${lesson}-data.js`;
+async function loadScript(file, scope = { window: {}, self: {} }) {
+  vm.runInNewContext(await readFile(file, "utf8"), scope, { filename: file });
+  return scope;
 }
-const { JPY5_READING_GRAMMAR: { sources, sentences }, JPY5_READING: reading,
-  JPY5_READING_SENTENCE_AUDIO: { sentences: timing }, JPY5_DATA: { patterns } } = sandbox.window;
-assert.equal(reading.paragraphs.length, 6);
-assert.equal(timing.length, 16);
-assert(sandbox.self.JPY5_OFFLINE_MANIFEST.assets.includes(grammarFile), "The grammar data must be precached");
-const passage = { title: reading.title, ...Object.fromEntries(timing.map(clip => [clip.id, clip.text])) };
-assert.deepEqual(Object.keys(sentences).sort(), Object.keys(passage).sort());
 const books = { "初級 I": "beginner-1", "初級 II": "beginner-2", "中級 I": "intermediate-1" };
 const olderSite = "https://yuktun.github.io/japanese-study/";
 const lessonKey = ref => `y${ref.schoolYear}-${books[ref.book]}-l${String(ref.lesson).padStart(2, "0")}`;
 const expectedRoute = ref => ref.schoolYear === 5
-  ? `chapter-${ref.lesson}-notes.html#ch${ref.lesson}-grammar-${ref.id}`
-  : `${olderSite}#/lesson/${lessonKey(ref)}/grammar?item=${ref.id}`;
+  ? `chapter-${ref.lesson}-notes.html#ch${ref.lesson}-grammar-${encodeURIComponent(ref.id)}`
+  : `${olderSite}#/lesson/${lessonKey(ref)}/grammar?item=${encodeURIComponent(ref.id)}`;
 const normalized = value => value.replace(/\s+/g, "").trim();
 const requiredText = (value, label) => assert(typeof value === "string" && value.trim(), label);
 
@@ -44,92 +50,135 @@ if (olderManifestPath) {
 }
 const parseCourseRoute = olderRoot && (await import(pathToFileURL(resolve(olderRoot, "src/course-catalog.mjs")))).parseCourseRoute;
 
-const used = new Set();
-const expected = {};
-const annotationsBySentence = {};
-let repeatedText = 0;
-let overlaps = 0;
-let annotationCount = 0;
-for (const [id, text] of Object.entries(passage)) {
-  assert(sentences[id].length, `${id} must contain annotations`);
-  const positions = Array.from({ length: text.length }, () => new Set());
-  const intervals = new Set();
-  annotationsBySentence[id] = [];
-  for (const item of sentences[id]) {
-    const occurrence = item.occurrence ?? 1;
-    assert(Number.isInteger(occurrence) && occurrence > 0, `${id}: invalid occurrence`);
-    assert(Object.hasOwn(sources, item.key), `${id}: unknown grammar key ${item.key}`);
-    requiredText(item.text, `${id}: passage excerpt`);
-    requiredText(item.note, `${id}/${item.key}: contextual note`);
-    let start = -1;
-    for (let index = 0; index < occurrence; index++) {
-      start = text.indexOf(item.text, index ? start + item.text.length : 0);
-      assert.notEqual(start, -1, `${id}: could not find occurrence ${occurrence} of 「${item.text}」`);
-    }
-    if (occurrence > 1) repeatedText++;
-    const end = start + item.text.length;
-    const interval = `${start}:${end}:${item.key}`;
-    assert(!intervals.has(interval), `${id}: duplicate instance of ${item.key}`);
-    intervals.add(interval);
-    annotationsBySentence[id].push({ ...item, start, end });
-    used.add(item.key);
-    for (let index = start; index < end; index++) {
-      assert(!positions[index].has(item.key), `${id}: overlapping instances of ${item.key} at offset ${index}`);
-      positions[index].add(item.key);
-    }
-    annotationCount++;
-  }
-  expected[id] = positions.map(keys => [...keys].sort());
-  overlaps += positions.filter(keys => keys.size > 1).length;
-}
-assert(overlaps > 0, "Passage must exercise overlapping annotations");
-assert.equal(annotationCount, 168);
-assert.equal(used.size, 82);
-assert.deepEqual([...used].sort(), Object.keys(sources).sort(), "Every source must be used");
-let olderRefs = 0;
-let localRefs = 0;
-let supplements = 0;
-for (const [key, source] of Object.entries(sources)) {
-  requiredText(source.pattern, `${key}: grammar pattern`);
-  requiredText(source.gloss, `${key}: concise meaning`);
-  requiredText(source.explanation, `${key}: explanation`);
-  assert(Array.isArray(source.refs), `${key}: references must be an array`);
-  if (!source.refs.some(ref => !ref.related)) supplements++;
-  if (source.refs.some(ref => !ref.related)) assert(!source.refs[0].related, `${key}: lead with the matching reference`);
-  assert.equal(new Set(source.refs.map(ref => ref.id)).size, source.refs.length, `${key}: duplicate reference`);
-  for (const ref of source.refs) {
-    requiredText(ref.id, `${key}: reference ID`);
-    requiredText(ref.pattern, `${key}: exact source pattern`);
-    assert(Number.isInteger(ref.schoolYear) && ref.schoolYear >= 1 && ref.schoolYear <= 5);
-    assert(Number.isInteger(ref.lesson) && ref.lesson > 0);
-    assert(Number.isInteger(ref.sourceOrder) && ref.sourceOrder > 0);
-    if (ref.schoolYear === 5) {
-      assert.equal(ref.lesson, 15);
-      assert.equal(normalized(ref.book.normalize("NFKC")), "中級II");
-      const index = patterns.findIndex(pattern => pattern.id === ref.id);
-      assert.notEqual(index, -1, `${key}: unknown Year 5 grammar ID`);
-      assert.equal(ref.sourceOrder, index + 1, `${key}: Year 5 source order`);
-      assert.equal(ref.pattern, patterns[index].title, `${key}: Year 5 exact source pattern`);
-      localRefs++;
-    } else {
-      assert(Object.hasOwn(books, ref.book), `${key}: unknown Years 1–4 book`);
-      assert.match(ref.id, new RegExp(`^y${ref.schoolYear}-l0*${ref.lesson}-g\\d+$`));
-      if (older) {
-        const item = older.get(ref.id);
-        assert(item, `${key}: ${ref.id} is missing from the Years 1–4 data`);
-        for (const field of ["schoolYear", "book", "lesson", "sourceOrder", "pattern"]) {
-          assert.equal(ref[field], item[field], `${key}/${ref.id}: verified ${field}`);
-        }
-        assert.deepEqual(parseCourseRoute(new URL(expectedRoute(ref)).hash), {
-          view: "lesson", key: lessonKey(ref), module: "grammar", itemId: ref.id
-        });
+const fixtures = new Map();
+const allReferences = new Map();
+const year5Patterns = new Map(await Promise.all([...scopeCounts.keys()].map(async lesson =>
+  [lesson, (await loadScript(grammarLessonFile(lesson))).window.JPY5_DATA.patterns])));
+const manifest = (await loadScript("assets/offline-assets.js")).self.JPY5_OFFLINE_MANIFEST;
+
+async function verifyData(lesson) {
+  const { JPY5_READING_GRAMMAR: { sources, sentences } } = (await loadScript(grammarFile(lesson))).window;
+  const reading = (await loadScript(grammarReadingFile(lesson))).window.JPY5_READING;
+  const { sentences: timing } = (await loadScript(timingFile(lesson))).window.JPY5_READING_SENTENCE_AUDIO;
+  const [paragraphCount, sentenceCount] = scopeCounts.get(lesson);
+  const lessonLabel = `Lesson ${lesson}`;
+  assert.equal(reading.paragraphs.length, paragraphCount, lessonLabel);
+  assert.equal(timing.length, sentenceCount, lessonLabel);
+  assert.equal(new Set(timing.map(clip => clip.id)).size, sentenceCount, lessonLabel);
+  assert.equal(new Set(timing.map(clip => clip.paragraph)).size, paragraphCount, lessonLabel);
+  if (!lessonSelection) assert(manifest.assets.includes(grammarFile(lesson)), `${lessonLabel}: grammar data must be precached`);
+  const passage = { title: reading.title, ...Object.fromEntries(timing.map(clip => [clip.id, clip.text])) };
+  assert.deepEqual(Object.keys(sentences).sort(), Object.keys(passage).sort(), `${lessonLabel}: every exact sentence ID and the title`);
+
+  const used = new Set();
+  const expected = {};
+  const annotationsBySentence = {};
+  let repeatedText = 0;
+  let overlaps = 0;
+  let annotationCount = 0;
+  for (const [id, text] of Object.entries(passage)) {
+    assert(sentences[id].length, `${id} must contain annotations`);
+    const positions = Array.from({ length: text.length }, () => new Set());
+    const intervals = new Set();
+    annotationsBySentence[id] = [];
+    for (const item of sentences[id]) {
+      const occurrence = item.occurrence ?? 1;
+      assert(Number.isInteger(occurrence) && occurrence > 0, `${id}: invalid occurrence`);
+      assert(Object.hasOwn(sources, item.key), `${id}: unknown grammar key ${item.key}`);
+      requiredText(item.text, `${id}: passage excerpt`);
+      assert(/[\p{L}\p{N}]/u.test(item.text), `${id}: punctuation-only excerpt`);
+      requiredText(item.note, `${id}/${item.key}: contextual note`);
+      let start = -1;
+      for (let index = 0; index < occurrence; index++) {
+        start = text.indexOf(item.text, index ? start + item.text.length : 0);
+        assert.notEqual(start, -1, `${id}: could not find occurrence ${occurrence} of 「${item.text}」`);
       }
-      olderRefs++;
+      if (occurrence > 1) repeatedText++;
+      const end = start + item.text.length;
+      const interval = `${start}:${end}:${item.key}`;
+      assert(!intervals.has(interval), `${id}: duplicate instance of ${item.key}`);
+      intervals.add(interval);
+      annotationsBySentence[id].push({ ...item, start, end });
+      used.add(item.key);
+      for (let index = start; index < end; index++) {
+        assert(!positions[index].has(item.key), `${id}: overlapping instances of ${item.key} at offset ${index}`);
+        positions[index].add(item.key);
+      }
+      annotationCount++;
+    }
+    const boundaries = [0, text.length, ...annotationsBySentence[id].flatMap(item => [item.start, item.end])]
+      .sort((a, b) => a - b);
+    for (let index = 1; index < boundaries.length; index++) {
+      const [start, end] = [boundaries[index - 1], boundaries[index]];
+      if (!/[\p{L}\p{N}]/u.test(text.slice(start, end))) {
+        for (let offset = start; offset < end; offset++) positions[offset].clear();
+      }
+    }
+    expected[id] = positions.map(keys => [...keys].sort());
+    overlaps += positions.filter(keys => keys.size > 1).length;
+  }
+  assert(overlaps > 0, `${lessonLabel}: passage must exercise overlapping annotations`);
+  if (lesson === 15) {
+    assert.equal(annotationCount, 168);
+    assert.equal(used.size, 82);
+  }
+  assert.deepEqual([...used].sort(), Object.keys(sources).sort(), `${lessonLabel}: every source must be used`);
+  let olderRefs = 0;
+  let localRefs = 0;
+  let supplements = 0;
+  const references = new Set();
+  for (const [key, source] of Object.entries(sources)) {
+    requiredText(source.pattern, `${key}: grammar pattern`);
+    requiredText(source.gloss, `${key}: concise meaning`);
+    requiredText(source.explanation, `${key}: explanation`);
+    assert(Array.isArray(source.refs), `${key}: references must be an array`);
+    if (!source.refs.some(ref => !ref.related)) supplements++;
+    if (source.refs.some(ref => !ref.related)) assert(!source.refs[0].related, `${key}: lead with the matching reference`);
+    assert.equal(new Set(source.refs.map(expectedRoute)).size, source.refs.length, `${key}: duplicate reference`);
+    for (const ref of source.refs) {
+      requiredText(ref.id, `${key}: reference ID`);
+      requiredText(ref.pattern, `${key}: exact source pattern`);
+      assert(Number.isInteger(ref.schoolYear) && ref.schoolYear >= 1 && ref.schoolYear <= 5);
+      assert(Number.isInteger(ref.lesson) && ref.lesson > 0);
+      assert(Number.isInteger(ref.sourceOrder) && ref.sourceOrder > 0);
+      if (ref.schoolYear === 5) {
+        assert(ref.lesson <= lesson, `${key}: use a lesson already studied or the current lesson`);
+        if (lesson === 15) assert.equal(ref.lesson, 15);
+        assert.equal(normalized(ref.book.normalize("NFKC")), "中級II");
+        const patterns = year5Patterns.get(ref.lesson);
+        assert(patterns, `${key}: unknown Year 5 lesson ${ref.lesson}`);
+        const index = patterns.findIndex(pattern => pattern.id === ref.id);
+        assert.notEqual(index, -1, `${key}: unknown Year 5 grammar ID`);
+        assert.equal(ref.sourceOrder, index + 1, `${key}: Year 5 source order`);
+        assert.equal(ref.pattern, patterns[index].title, `${key}: Year 5 exact source pattern`);
+        localRefs++;
+      } else {
+        assert(Object.hasOwn(books, ref.book), `${key}: unknown Years 1–4 book`);
+        assert.match(ref.id, new RegExp(`^y${ref.schoolYear}-l0*${ref.lesson}-g\\d+$`));
+        if (older) {
+          const item = older.get(ref.id);
+          assert(item, `${key}: ${ref.id} is missing from the Years 1–4 data`);
+          for (const field of ["schoolYear", "book", "lesson", "sourceOrder", "pattern"]) {
+            assert.equal(ref[field], item[field], `${key}/${ref.id}: verified ${field}`);
+          }
+          assert.deepEqual(parseCourseRoute(new URL(expectedRoute(ref)).hash), {
+            view: "lesson", key: lessonKey(ref), module: "grammar", itemId: ref.id
+          });
+        }
+        olderRefs++;
+      }
+      const route = expectedRoute(ref);
+      references.add(route);
+      allReferences.set(route, ref);
     }
   }
+  assert(olderRefs > 0 && localRefs > 0 && supplements > 0, `${lessonLabel}: both course catalogs and supplemental entries`);
+  console.log(`PASS Lesson ${lesson} data: ${paragraphCount} paragraphs, ${sentenceCount} sentences and title, ${annotationCount} annotations, ${used.size} patterns, ${repeatedText} repeated-text occurrences, ${overlaps} overlapping text positions, ${localRefs} Year 5 and ${olderRefs} Years 1–4 references${older ? " (catalog metadata verified)" : " (route structure checked)"}`);
+  return { lesson, sources, reading, passage, expected, annotationsBySentence, references, sentenceCount, annotationCount,
+    patternCount: used.size, olderRefs, localRefs };
 }
-assert(olderRefs > 0 && localRefs > 0 && supplements > 0);
-console.log(`PASS grammar data: 6 paragraphs, 16 sentences and title, ${annotationCount} annotations, ${used.size} patterns, ${repeatedText} repeated-text occurrences, ${overlaps} overlapping text positions, ${localRefs} Year 5 and ${olderRefs} Years 1–4 references${older ? " (checked against the local Years 1–4 manifest)" : " (route structure checked)"}`);
+
+for (const lesson of lessons) fixtures.set(lesson, await verifyData(lesson));
 
 const root = process.cwd();
 const types = {
@@ -165,10 +214,8 @@ const server = createServer(async (request, response) => {
     response.writeHead(404).end();
   }
 });
-await new Promise(done => server.listen(0, "127.0.0.1", done));
-const base = `http://127.0.0.1:${server.address().port}/jpy5/`;
-const pageUrl = `${base}chapter-15-reading.html`;
-const olderBase = new URL("../japanese-study/", base).href;
+let base;
+const pageUrl = lesson => `${base}chapter-${lesson}-reading.html`;
 const errors = [];
 let browser;
 
@@ -257,12 +304,12 @@ function passageInk(page) {
   });
 }
 
-async function checkInk(page, theme) {
+async function checkInk(page, theme, sentenceCount = 16, sample = rashii(page)) {
   const { grammar, sentences } = ui(page);
   await (await openReadingTools(page)).locator("[data-theme-select]").selectOption(theme);
   await page.locator("[data-reader-tools]").click();
   await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
-  await mode(page, false, true);
+  await mode(page, false, true, sentenceCount);
   const baseline = await passageInk(page);
   await sentences.click();
   await grammar.click();
@@ -297,12 +344,13 @@ async function checkInk(page, theme) {
     }
   }
   assert.equal(palette.size, 2, `${theme}: two alternating annotation colors`);
-  assert(rubyScopes.has("title") && rubyScopes.has("1-1"), `${theme}: exercised title and body furigana`);
+  if (sentenceCount === 16) assert(rubyScopes.has("title") && rubyScopes.has("1-1"), `${theme}: exercised title and body furigana`);
+  else assert([...rubyScopes].some(id => id !== "title"), `${theme}: exercised body furigana`);
   assert(rawScopes.has("title") && rawScopes.has("1-1"), `${theme}: exercised title and body Japanese text`);
 
-  await clickRegion(page, rashii(page));
-  await checkOpen(page, rashii(page));
-  const highlight = await rashii(page).evaluate(element => {
+  await clickRegion(page, sample);
+  await checkOpen(page, sample);
+  const highlight = await sample.evaluate(element => {
     const style = getComputedStyle(element);
     return { background: style.backgroundColor, outline: style.outlineStyle, shadow: style.boxShadow };
   });
@@ -319,18 +367,22 @@ async function checkInk(page, theme) {
   await page.keyboard.press("Escape");
   await grammar.click();
   await sentences.click();
-  await mode(page, false, true);
+  await mode(page, false, true, sentenceCount);
 }
 
-async function mode(page, active, sentenceEnabled) {
+async function mode(page, active, sentenceEnabled, sentenceCount = 16) {
   const { grammar, sentences, hits } = ui(page);
   assert.equal(await grammar.getAttribute("aria-pressed"), String(active));
   assert.equal(await sentences.getAttribute("aria-pressed"), String(sentenceEnabled));
-  assert.equal(await page.locator('[data-reading-sentence][role="button"]').count(), sentenceEnabled ? 16 : 0);
+  assert.equal(await page.locator('[data-reading-sentence][role="button"]').count(), sentenceEnabled ? sentenceCount : 0);
   assert.equal(await page.locator('[data-grammar-hit]:visible').count(), active ? await hits.count() : 0);
   if (active) {
     assert(await hits.count() > 0);
-    assert(await hits.evaluateAll(elements => elements.every(element => /[\p{L}\p{N}]/u.test(element.getAttribute("aria-label") || ""))), "Every tap target needs meaningful text");
+    const emptyTargets = await hits.evaluateAll(elements => elements
+      .filter(element => !/[\p{L}\p{N}]/u.test(element.getAttribute("aria-label") || ""))
+      .map(element => [element.closest("[data-reading-sentence]")?.dataset.readingSentence || "title",
+        element.getAttribute("aria-label"), element.dataset.grammarHit]));
+    assert.deepEqual(emptyTargets, [], "Every tap target needs meaningful text");
     assert(await hits.evaluateAll(elements => elements.every(element => element.tabIndex === 0 &&
       element.getAttribute("aria-haspopup") === "dialog" &&
       document.getElementById(element.getAttribute("aria-controls"))?.hasAttribute("data-grammar-dialog"))),
@@ -348,9 +400,13 @@ function label(locator) {
   });
 }
 
+function settledLayout(page) {
+  return page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+}
+
 async function clickRegion(page, hit, { line = 0, touch = false } = {}) {
   await hit.scrollIntoViewIfNeeded();
-  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  await settledLayout(page);
   const point = await hit.evaluate((element, lineIndex) => {
     const lineBox = element.getClientRects()[lineIndex];
     if (!lineBox) return null;
@@ -387,7 +443,11 @@ async function checkOpen(page, hit) {
   assert.equal(await page.locator('[data-grammar-hit][aria-expanded="true"]').count(), 1);
 }
 
-async function checkPopup(page, hit, checked) {
+function annotationId(id, { start, end, key }) {
+  return `${id}:${start}:${end}:${key}`;
+}
+
+async function checkPopup(page, hit, checked, checkedAnnotations, { sources, annotationsBySentence }) {
   const { dialog, clip } = ui(page);
   const { id, start } = await hit.evaluate(element => {
     const scope = element.closest("[data-reading-sentence], h1");
@@ -409,6 +469,7 @@ async function checkPopup(page, hit, checked) {
   assert.equal(analyses.length, annotations.length, `${id}: analyses of 「${hitText}」`);
   for (const [index, analysis] of analyses.entries()) {
     const { key, note } = annotations[index];
+    checkedAnnotations.add(annotationId(id, annotations[index]));
     const source = sources[key];
     assert.equal(await analysis.getAttribute("data-grammar-analysis"), key, `${id}: key for 「${hitText}」`);
     const content = normalized(await analysis.textContent());
@@ -428,8 +489,9 @@ async function checkPopup(page, hit, checked) {
       assert(await dialog.isVisible(), `${key}: expanding sources keeps the popup visible`);
     }
     for (const ref of source.refs) {
-      const link = analysis.locator(`[data-grammar-reference="${ref.id}"]`);
+      const link = analysis.locator(`a[href="${expectedRoute(ref)}"]`);
       assert.equal(await link.getAttribute("href"), expectedRoute(ref), `${key}/${ref.id}: exact grammar link`);
+      assert.equal(await link.getAttribute("data-grammar-reference"), ref.id, `${key}/${ref.id}: exact reference ID`);
       const linkText = normalized(await link.textContent());
       assert.equal(await link.getAttribute("data-grammar-reference-pattern"), ref.pattern, `${key}/${ref.id}: exact linked source pattern`);
       const comparablePattern = value => normalized(value).replace(/〜/g, "～");
@@ -444,7 +506,7 @@ async function checkPopup(page, hit, checked) {
       assert(await link.isVisible(), `${key}: reference can be read`);
       assert.equal(await link.locator("xpath=ancestor::details").count(), ref === primary ? 0 : 1,
         `${key}/${ref.id}: first primary source remains immediately visible and other sources stay in the disclosure`);
-      checked.add(ref.id);
+      checked.add(expectedRoute(ref));
     }
   }
   assert.equal(await clip.evaluate(audio => audio.dataset.playCount), counters, "A grammar click cannot start an audio clip");
@@ -452,6 +514,19 @@ async function checkPopup(page, hit, checked) {
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await hit.getAttribute("aria-expanded"), "false");
   assert(await hit.evaluate(element => document.activeElement === element), "Closing should return focus to the annotation");
+}
+
+async function checkAllPopups(page, hits, fixture) {
+  const regions = await hits.all();
+  const checked = new Set();
+  const checkedAnnotations = new Set();
+  for (const hit of regions) await checkPopup(page, hit, checked, checkedAnnotations, fixture);
+  assert.deepEqual(checked, fixture.references, "Every reference can be opened from an annotation");
+  assert.deepEqual(checkedAnnotations, new Set(Object.entries(fixture.annotationsBySentence)
+    .flatMap(([id, annotations]) => annotations.map(item => annotationId(id, item)))),
+  "Every annotation can be opened from at least one passage region");
+  fixture.regions = regions.length;
+  return regions.length;
 }
 
 async function fits(page, dialog) {
@@ -481,10 +556,11 @@ function rashii(page) {
   return ui(page).hits.filter({ hasText: /^らしい$/ }).first();
 }
 
-function moveRegionTo(hit, top, line = 0) {
-  return hit.evaluate((element, position) => {
+async function moveRegionTo(hit, top, line = 0) {
+  await hit.evaluate((element, position) => {
     window.scrollBy({ top: element.getClientRects()[position.line].top - position.top, behavior: "instant" });
   }, { top, line });
+  await settledLayout(hit.page());
 }
 
 async function anchored(dialog, point, side) {
@@ -564,68 +640,15 @@ async function popupInteractions(page) {
   assert.equal(await page.evaluate(() => scrollY), scrollBeforeClose, "Closing must preserve the reading position");
 }
 
-async function captures() {
-  const out = resolve("tmp/reading-grammar-15-popup");
-  await mkdir(out, { recursive: true });
-  for (const [width, height, name] of [[1400, 900, "desktop"], [390, 844, "mobile"]]) {
-    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2,
-      serviceWorkers: "block", colorScheme: "light", hasTouch: width === 390 });
-    try {
-      await setup(context);
-      const page = await context.newPage();
-      const { grammar, dialog } = ui(page);
-      await page.goto(pageUrl);
-      await page.evaluate(() => document.fonts.ready);
-      const screenshot = state => page.screenshot({ path: resolve(out, `${name}-${state}.png`), animations: "disabled" });
-      await grammar.waitFor();
-      await (await openReadingTools(page)).locator("[data-theme-select]").selectOption("light");
-      await page.locator("[data-reader-tools]").click();
-      await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
-      await screenshot("default");
-      await grammar.click();
-      await screenshot("grammar");
-      await moveRegionTo(rashii(page), height * (width === 390 ? 0.32 : 0.22));
-      const point = await clickRegion(page, rashii(page), { touch: width === 390 });
-      await checkOpen(page, rashii(page));
-      await anchored(dialog, point, "below");
-      await screenshot("rashii");
-      if (width === 390) {
-        await page.keyboard.press("Escape");
-        await dialog.waitFor({ state: "hidden" });
-        await (await openReadingTools(page)).locator("[data-theme-select]").selectOption("dark");
-        await page.locator("[data-reader-tools]").click();
-        await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-        await screenshot("dark-grammar");
-        await moveRegionTo(rashii(page), height * 0.32);
-        const darkPoint = await clickRegion(page, rashii(page), { touch: true });
-        await checkOpen(page, rashii(page));
-        await anchored(dialog, darkPoint, "below");
-        await screenshot("dark-rashii");
-        await page.keyboard.press("Escape");
-        const sokode = ui(page).hits.filter({ hasText: /^そこで$/ }).first();
-        await moveRegionTo(sokode, height * 0.27);
-        const sokodePoint = await clickRegion(page, sokode, { touch: true });
-        await checkOpen(page, sokode);
-        await anchored(dialog, sokodePoint, "below");
-        assert.equal(await dialog.locator(".reading-grammar-meaning").first().innerText(), "因此、於是");
-        await screenshot("dark-sokode");
-      }
-    } finally {
-      await context.close();
-    }
-  }
-  console.log(`Captured desktop and mobile default reader, annotated reader, らしい popup and mobile dark theme in ${out}`);
-}
-
-async function interactions() {
+async function lesson15Interactions(fixture) {
+  const { passage, expected, reading } = fixture;
   const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: "block" });
   try {
     await setup(context);
     await context.addInitScript(mockSegmentMedia);
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
-    await page.goto(pageUrl);
+    await page.goto(pageUrl(15));
     const { grammar, sentences, hits, dialog, loop, clip, full, first } = ui(page);
     await grammar.waitFor();
     assert.equal(await grammar.innerText(), "文法註釋");
@@ -689,11 +712,8 @@ async function interactions() {
     await page.mouse.click(2, 2);
     await dialog.waitFor({ state: "hidden" });
 
-    const checked = new Set();
-    const regions = await hits.all();
-    assert.equal(regions.length, 187);
-    for (const hit of regions) await checkPopup(page, hit, checked);
-    assert.equal(checked.size, new Set(Object.values(sources).flatMap(source => source.refs.map(ref => ref.id))).size);
+    const regions = await checkAllPopups(page, hits, fixture);
+    assert.equal(regions, 187);
 
     // Plain punctuation is not interactive and existing display aids work while grammar is enabled.
     const clipCount = await clip.evaluate(audio => audio.dataset.playCount);
@@ -789,20 +809,9 @@ async function interactions() {
 
     await page.reload();
     await mode(page, false, true);
-    for (const lesson of [13, 14, 16, 17, 18, 19, 20]) {
-      await page.goto(`${base}chapter-${lesson}-reading.html`);
-      assert.equal(await grammar.count(), 0);
-      assert.equal(await hits.count(), 0);
-      assert.equal(await dialog.count(), 0);
-      assert.equal(await sentences.getAttribute("aria-pressed"), "true");
-    }
-    for (const id of new Set(Object.values(sources).flatMap(source => source.refs.filter(ref => ref.schoolYear === 5).map(ref => ref.id)))) {
-      await page.goto(`${base}chapter-15-notes.html#ch15-grammar-${id}`);
-      await page.locator(`#ch15-grammar-${id}`).waitFor({ state: "visible" });
-    }
     if (olderRoot) {
       const url = new URL(rashiiLink);
-      await page.goto(olderBase + url.hash);
+      await page.goto(new URL("../japanese-study/", base).href + url.hash);
       const source = page.locator("#source-y4-l11-g005");
       await source.waitFor();
       const title = await source.getByRole("heading").first().innerText();
@@ -812,10 +821,246 @@ async function interactions() {
         return box.bottom > 0 && box.top < innerHeight;
       });
     }
-    console.log(`PASS ${regions.length} clickable grammar regions, light/dark contrast and ruby ink, keyboard and non-modal controls, audio exclusivity, original aids, anchored and wrapped help at four widths and maximum font size, seven other lessons, exact Year 5 anchors${olderRoot ? " and the local Years 1–4 らしい destination" : ""}`);
+    console.log(`PASS Lesson 15 browser: ${regions} clickable regions, light/dark contrast and ruby ink, keyboard and non-modal controls, audio exclusivity, original aids, anchored and wrapped help at four widths and maximum font size${olderRoot ? ", and the local Years 1–4 らしい destination" : ""}`);
   } finally {
     await context.close();
   }
+}
+
+const samplePatterns = {
+  13: ["simultaneous", "ながら"],
+  14: ["occasion", "考える際"],
+  16: ["sourceNews", "によると"],
+  17: ["makeup", "からなり"],
+  18: ["thanksTo", "おかげで"],
+  19: ["targetGroup", "を対象に"],
+  20: ["noChoice", "しかなかった"],
+};
+function passageSample(page, lesson) {
+  const hits = page.locator("[data-reading-sentence] [data-grammar-hit]");
+  const sample = samplePatterns[lesson];
+  if (!sample) return hits.first();
+  const [key, excerpt] = sample;
+  return hits.and(page.locator(`[data-grammar-hit~="${key}"][aria-label*="${excerpt}"]`)).first();
+}
+const teacherButtons = page => page.locator("button[data-teacher-note]").evaluateAll(
+  buttons => buttons.map(button => button.outerHTML));
+
+async function otherLessonInteractions(fixture) {
+  const { lesson, sentenceCount, passage, expected, reading } = fixture;
+  const context = await browser.newContext({ viewport: { width: 1400, height: 900 }, serviceWorkers: "block" });
+  try {
+    await setup(context);
+    await context.addInitScript(mockSegmentMedia);
+    const page = await context.newPage();
+    page.setDefaultTimeout(6000);
+    await page.goto(pageUrl(lesson));
+    const { grammar, sentences, hits, dialog, loop, clip, full, first } = ui(page);
+    const sample = passageSample(page, lesson);
+    await grammar.waitFor();
+    assert.equal(await grammar.innerText(), "文法註釋");
+    assert(await grammar.evaluate(element => element.previousElementSibling.hasAttribute("data-reader-sentences")));
+    await mode(page, false, true, sentenceCount);
+    assert.equal(await page.locator(".unified-reading-paragraph").count(), reading.paragraphs.length);
+    const original = await passageSnapshot(page);
+    for (const [id, text] of Object.entries(passage)) assert.equal(original[id].text, text, `${lesson}/${id}: original text`);
+
+    const originalNotes = await teacherButtons(page);
+    if (lesson === 13) assert.equal(originalNotes.length, 62);
+    await checkInk(page, "light", sentenceCount, sample);
+    await checkInk(page, "dark", sentenceCount, sample);
+    await loop.click();
+    await first.press("Enter");
+    assert.equal(await clip.evaluate(audio => audio.paused), false);
+    await grammar.press("Enter");
+    await mode(page, true, false, sentenceCount);
+    assert.equal(await loop.getAttribute("aria-pressed"), "false");
+    assert(await loop.isDisabled());
+    assert.equal(await clip.evaluate(audio => audio.paused), true);
+    assert.deepEqual(await passageSnapshot(page), original, `Lesson ${lesson}: original Japanese and every ruby`);
+    const actual = await positionsIn(page);
+    for (const id of Object.keys(passage)) {
+      assert.deepEqual(actual[id], expected[id], `Lesson ${lesson}/${id}: annotation positions and overlaps`);
+    }
+    assert.deepEqual(await teacherButtons(page), originalNotes);
+
+    if (lesson === 13) {
+      assert.equal(await page.locator(".reader-article-heading h1 [data-grammar-hit]").getAttribute("aria-label"), "ゲッキョク");
+      const company = page.locator('.reader-article-heading [data-teacher-note="company"]');
+      await company.click();
+      const teacherPopup = page.locator(".teacher-note-popup");
+      await teacherPopup.waitFor();
+      assert.match(await teacherPopup.getAttribute("aria-label"), /株式会社/);
+      assert(await dialog.isHidden());
+      await teacherPopup.locator(".teacher-note-close").click();
+    }
+    await grammar.press("Space");
+    await mode(page, false, true, sentenceCount);
+    assert.deepEqual(await passageSnapshot(page), original);
+    assert.deepEqual(await teacherButtons(page), originalNotes);
+    await sentences.click();
+    await grammar.click();
+    await grammar.click();
+    await mode(page, false, false, sentenceCount);
+    await grammar.click();
+    await sentences.click();
+    await mode(page, false, true, sentenceCount);
+
+    const paragraph = page.locator('[data-reading-play="1"]');
+    await paragraph.click();
+    assert.equal(await clip.evaluate(audio => audio.paused), false);
+    await grammar.click();
+    for (const key of ["Enter", "Space"]) {
+      await moveRegionTo(sample, 250);
+      await sample.press(key);
+      await checkOpen(page, sample);
+      assert.equal(await clip.evaluate(audio => audio.paused), false, "Grammar popup preserves paragraph audio");
+      await page.keyboard.press("Escape");
+      assert(await sample.evaluate(element => document.activeElement === element));
+    }
+    await paragraph.click();
+    await page.locator("[data-dock-full]").click();
+    assert.equal(await full.evaluate(audio => audio.paused), false);
+    await grammar.click();
+    await grammar.click();
+    assert.equal(await full.evaluate(audio => audio.paused), false, "Mode changes preserve full track audio");
+    await page.locator("[data-dock-play]").click();
+
+    await page.locator('[data-peek-paragraph="1"]').click();
+    assert.equal(await page.locator("#reader-translation-1").innerText(), reading.paragraphs[0].zh);
+    await page.locator('[data-peek-paragraph="1"]').click();
+    await page.locator("[data-reader-translation]").click();
+    assert.deepEqual(await page.locator(".reader-translation:visible").allTextContents(), Array.from(reading.paragraphs, ({ zh }) => zh));
+    await page.locator("[data-reader-translation]").click();
+    const notes = page.locator("[data-peek-notes]").first();
+    if (await notes.count()) {
+      await notes.click();
+      assert(await page.locator(`[id="${await notes.getAttribute("aria-controls")}"]`).isVisible());
+      await notes.click();
+    }
+    await page.locator("#furigana-toggle").click();
+    assert.equal(await page.locator(".translation-original rt:visible").count(), 0);
+    await page.locator("#furigana-toggle").click();
+    assert.deepEqual(await passageSnapshot(page), original);
+
+    assert(await page.locator("[data-reader-quiz]").isVisible());
+    const textbookMode = lesson >= 19 ? "source" : "questions";
+    await chooseReadingActivity(page, textbookMode);
+    const draft = page.locator("#reading-practice-stage [data-textbook-draft]:visible").first();
+    await draft.fill("文法註釋草稿測試");
+    await grammar.click();
+    await chooseReadingActivity(page, "quiz");
+    await grammar.click();
+    await chooseReadingActivity(page, textbookMode);
+    assert.equal(await draft.inputValue(), "文法註釋草稿測試");
+    await chooseReadingActivity(page, "quiz");
+    await mode(page, true, false, sentenceCount);
+
+    const regions = await checkAllPopups(page, hits, fixture);
+
+    const fontUp = (await openReadingDisplay(page)).locator("#font-up");
+    while (await fontUp.isEnabled()) await fontUp.click();
+    await page.locator("[data-reader-display]").click();
+    for (const [width, height] of [[1400, 900], [810, 1080], [390, 844], [320, 700]]) {
+      await page.setViewportSize({ width, height });
+      await showReadingWorkspace(page, "original");
+      await settledLayout(page);
+      await fits(page, dialog);
+      await moveRegionTo(sample, Math.floor(height * .32));
+      const point = await clickRegion(page, sample);
+      await checkOpen(page, sample);
+      await fits(page, dialog);
+      const box = await dialog.boundingBox();
+      await anchored(dialog, point, box.y >= point.bottom ? "below" : "above");
+      await page.keyboard.press("Escape");
+    }
+    await moveRegionTo(sample, 230);
+    await clickRegion(page, sample);
+    await checkOpen(page, sample);
+    await showReadingWorkspace(page, "practice");
+    await dialog.waitFor({ state: "hidden" });
+    await showReadingWorkspace(page, "original");
+    await mode(page, true, false, sentenceCount);
+    await page.reload();
+    await mode(page, false, true, sentenceCount);
+    console.log(`PASS Lesson ${lesson} browser: ${regions} regions, original text and aids, every popup and link, keyboard and audio modes, and four widths in maximum font size`);
+  } finally {
+    await context.close();
+  }
+}
+
+async function year5Destinations() {
+  const context = await browser.newContext({ serviceWorkers: "block" });
+  try {
+    await setup(context);
+    const page = await context.newPage();
+    for (const [href, ref] of allReferences) {
+      if (ref.schoolYear !== 5) continue;
+      await page.goto(new URL(href, base).href);
+      const anchor = page.locator(`[id="ch${ref.lesson}-grammar-${ref.id}"]`);
+      await anchor.waitFor();
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function captures() {
+  const out = resolve("tmp", "reading-grammar-all");
+  await mkdir(out, { recursive: true });
+  for (const [device, width, height, theme] of [["desktop", 1440, 900, "light"], ["mobile", 390, 844, "dark"]]) {
+    const mobile = device === "mobile";
+    const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2,
+      hasTouch: mobile, isMobile: mobile, serviceWorkers: "block" });
+    try {
+      await setup(context);
+      const page = await context.newPage();
+      for (const lesson of lessons) {
+        await page.goto(pageUrl(lesson));
+        await page.evaluate(() => document.fonts.ready);
+        const { grammar, dialog } = ui(page);
+        await grammar.waitFor();
+        await (await openReadingTools(page)).locator("[data-theme-select]").selectOption(theme);
+        await page.locator("[data-reader-tools]").click();
+        await page.waitForFunction(value => document.documentElement.dataset.theme === value, theme);
+        await grammar.click();
+        const hit = lesson === 15 ? rashii(page) : passageSample(page, lesson);
+        await moveRegionTo(hit, height * (mobile ? .32 : .23));
+        const point = await clickRegion(page, hit, { touch: mobile });
+        await checkOpen(page, hit);
+        await fits(page, dialog);
+        const box = await dialog.boundingBox();
+        await anchored(dialog, point, box.y >= point.bottom ? "below" : "above");
+        await page.screenshot({ path: resolve(out, `${lesson}-${device}.png`) });
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  const entries = [...fixtures.values()].map(({ lesson, reading, sentenceCount, annotationCount, patternCount, regions, olderRefs, localRefs }) => `
+    <section>
+      <h2>第 ${lesson} 課 · <span lang="ja">${reading.title.replaceAll("&", "&amp;").replaceAll("<", "&lt;")}</span></h2>
+      <p>${reading.paragraphs.length} 段 · ${sentenceCount} 句與標題 · ${annotationCount} 則註釋 · ${patternCount} 個文法項目 · ${regions} 個可點選範圍</p>
+      <p>第五學年 ${localRefs} 則出處 · 第一至第四學年 ${olderRefs} 則出處</p>
+      <div class="screens">
+        <a href="${lesson}-desktop.png"><img loading="lazy" src="${lesson}-desktop.png" alt="第 ${lesson} 課桌面光亮主題"></a>
+        <a href="${lesson}-mobile.png"><img loading="lazy" src="${lesson}-mobile.png" alt="第 ${lesson} 課手機深色主題"></a>
+      </div>
+    </section>`).join("");
+  await writeFile(resolve(out, "index.html"), `<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>閱讀文法註釋</title>
+<style>
+  body { margin: 2rem auto; padding: 0 1rem; max-width: 72rem; background: #f8f7f3; color: #192b31; font: 1rem/1.55 system-ui, sans-serif }
+  section { margin: 2rem 0 3rem }
+  p { margin: .3rem 0 }
+  .screens { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); gap: .8rem; margin-top: 1rem }
+  img { display: block; max-width: 100%; border: 1px solid #899ba2; border-radius: .4rem }
+  @media (max-width: 580px) { .screens { grid-template-columns: 1fr } }
+</style>
+<h1>閱讀文法註釋</h1>${entries}
+</html>\n`);
+  console.log(`Captured desktop and mobile previews in ${out}`);
 }
 
 async function offline() {
@@ -823,7 +1068,7 @@ async function offline() {
   try {
     await setup(context);
     const page = await context.newPage();
-    await page.goto(pageUrl);
+    await page.goto(pageUrl(15));
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await openReadingTools(page);
     await page.locator(".pwa-status").click();
@@ -831,34 +1076,64 @@ async function offline() {
     await page.waitForFunction(() => ["ready", "error"].includes(document.querySelector(".pwa-status")?.dataset.state), null, { timeout: 90000 });
     const status = page.locator(".pwa-status");
     assert.equal(await status.getAttribute("data-state"), "ready", await status.innerText());
-    assert(await page.evaluate(asset => caches.match(new URL(asset, location.href)).then(Boolean), grammarFile));
+    for (const lesson of lessons) {
+      assert(await page.evaluate(asset => caches.match(new URL(asset, location.href)).then(Boolean), grammarFile(lesson)),
+        `Lesson ${lesson}: actual offline cache contains its grammar data`);
+    }
 
     await context.setOffline(true);
     disconnected = true;
-    await page.reload();
-    assert.equal(await page.evaluate(() => navigator.onLine), false);
-    await mode(page, false, true);
-    const { grammar, dialog } = ui(page);
-    await grammar.tap();
-    await mode(page, true, false);
-    await rashii(page).tap();
-    await dialog.locator("[data-grammar-close]").waitFor();
-    assert(await dialog.locator('[data-grammar-reference="y4-l11-g005"]').isVisible());
-    await fits(page, dialog);
-    console.log("PASS grammar data and popup in Edge after the real offline download, with browser networking disabled and origin connections cut");
+    for (const lesson of lessons) {
+      await page.goto(pageUrl(lesson));
+      const { grammar, dialog } = ui(page);
+      await grammar.waitFor();
+      const { sentenceCount, references } = fixtures.get(lesson);
+      assert.equal(await page.evaluate(() => navigator.onLine), false);
+      await mode(page, false, true, sentenceCount);
+      await grammar.tap();
+      await mode(page, true, false, sentenceCount);
+      const hit = lesson === 15 ? rashii(page) : passageSample(page, lesson);
+      await moveRegionTo(hit, 260);
+      await clickRegion(page, hit, { touch: true });
+      await checkOpen(page, hit);
+      if (lesson === 15) assert(await dialog.locator('[data-grammar-reference="y4-l11-g005"]').isVisible());
+      await fits(page, dialog);
+      const destination = new URL([...references].find(route => allReferences.get(route).schoolYear === 5), base);
+      await page.goto(destination.href);
+      await page.locator(`[id="${decodeURIComponent(destination.hash.slice(1))}"]`).waitFor();
+      console.log(`PASS Lesson ${lesson} offline with browser networking disabled and origin connections cut`);
+    }
   } finally {
     disconnected = false;
     await context.close();
   }
 }
 
-try {
-  browser = await chromium.launch({ headless: true, channel: process.env.JPY5_BROWSER_CHANNEL || "msedge" });
-  if (process.env.JPY5_READING_GRAMMAR_CAPTURE === "1") await captures();
-  await interactions();
-  await offline();
-  assert.deepEqual(errors, [], "Browser script errors");
-} finally {
-  await browser?.close();
-  await new Promise(done => server.close(done));
+if (!dataOnly) {
+  await new Promise(done => server.listen(0, "127.0.0.1", done));
+  base = `http://127.0.0.1:${server.address().port}/jpy5/`;
+  try {
+    browser = await chromium.launch({ headless: true, channel: process.env.JPY5_BROWSER_CHANNEL || "msedge" });
+    const readingChecks = [...fixtures.values()];
+    const browserFailures = [];
+    for (let start = 0; start < readingChecks.length; start += 3) {
+      const batch = readingChecks.slice(start, start + 3);
+      const results = await Promise.allSettled(batch.map(fixture => fixture.lesson === 15
+        ? lesson15Interactions(fixture) : otherLessonInteractions(fixture)));
+      for (const [index, result] of results.entries()) {
+        if (result.status === "rejected") {
+          console.error(`FAIL Lesson ${batch[index].lesson} browser`, result.reason);
+          browserFailures.push(result.reason);
+        }
+      }
+    }
+    assert.equal(browserFailures.length, 0, `${browserFailures.length} reading browser checks failed`);
+    await year5Destinations();
+    if (!lessonSelection) await offline();
+    if (process.env.JPY5_READING_GRAMMAR_CAPTURE === "1") await captures();
+    assert.deepEqual(errors, [], "Browser script errors");
+  } finally {
+    await browser?.close();
+    await new Promise(done => server.close(done));
+  }
 }

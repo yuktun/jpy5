@@ -27,6 +27,9 @@
   <link rel="stylesheet" href="assets/unified-reading.css?v=20261212focus">
   <link rel="stylesheet" href="assets/study-design.css?v=1">
   <link rel="stylesheet" href="assets/study-media.css?v=1">
+  <link rel="stylesheet" href="assets/reading-grammar.css?v=2">
+  <script src="assets/ch18-reading-grammar-data.js?v=1" defer></script>
+  <script src="assets/reading-grammar.js?v=3" defer></script>
 </head>
 <body class="focus-reader" data-reader-view-state="original">
   <header class="reader-header">
@@ -99,5 +102,11 @@
     <form method="dialog"><button type="submit">關閉</button></form>
   </dialog>
   <footer>第 18 課 <span>·</span> 読む・書く <span>·</span> 進度會自動保存；登入後可跨裝置同步。</footer>
+  <dialog id="reading-grammar-dialog" class="reading-grammar-dialog" data-grammar-dialog aria-labelledby="reading-grammar-title">
+    <div class="reading-grammar-body" data-grammar-content>
+      <button type="button" data-grammar-close aria-label="關閉文法註釋" autofocus>×</button>
+      <div data-grammar-analyses></div>
+    </div>
+  </dialog>
 </body>
 </html>

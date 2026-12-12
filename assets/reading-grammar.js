@@ -39,13 +39,14 @@ document.addEventListener("DOMContentLoaded", () => {
     let text = "";
     for (const node of scope.childNodes) {
       let base;
+      const protectedNote = node.nodeType === Node.ELEMENT_NODE && node.matches("button[data-teacher-note]");
       if (node.nodeType === Node.TEXT_NODE) base = node.data;
-      else if (node.nodeName === "RUBY") {
+      else if (node.nodeName === "RUBY" || protectedNote) {
         const copy = node.cloneNode(true);
         copy.querySelectorAll("rt, rp").forEach(reading => reading.remove());
         base = copy.textContent;
       } else return null;
-      if (base.length) parts.push({ node, start: text.length, end: text.length + base.length });
+      if (base.length) parts.push({ node, start: text.length, end: text.length + base.length, protectedNote });
       text += base;
     }
     return { text, parts };
@@ -62,6 +63,8 @@ document.addEventListener("DOMContentLoaded", () => {
       let start = findOccurrence(text, entry.text, entry.occurrence);
       if (start === -1) continue;
       let end = start + entry.text.length;
+      // The original teacher-note button owns its own words and interaction.
+      if (parts.some(part => part.protectedNote && start < part.end && part.start < end)) continue;
       // Preserve each ruby and keep both analyses when an annotation overlaps it.
       for (const part of parts) {
         if (part.node.nodeName !== "RUBY") continue;
@@ -82,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const matches = ranges.filter(range => range.start <= start && end <= range.end).map(range => range.entry);
       const tappedText = text.slice(start, end);
       let parent = fragment;
-      if (matches.length) {
+      if (matches.length && /[\p{L}\p{N}]/u.test(tappedText)) {
         parent = element("span", "reading-grammar-hit");
         parent.dataset.grammarHit = [...new Set(matches.map(match => match.key))].join(" ");
         parent.setAttribute("role", "button");
