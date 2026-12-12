@@ -1,0 +1,165 @@
+.reading-grammar-hit {
+  padding-block: .17em;
+  border-radius: 3px;
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--reader-accent) 72%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .21em;
+  text-decoration-skip-ink: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.reading-grammar-hit:focus-visible {
+  background: var(--reader-tint);
+  outline-offset: 2px;
+}
+.reading-grammar-hit[data-grammar-open] {
+  background: color-mix(in srgb, var(--reader-accent) 24%, var(--reader-white));
+  text-decoration-color: var(--reader-accent);
+  text-decoration-thickness: 2px;
+}
+
+@media (hover: hover) {
+  .reading-grammar-hit:hover { background: var(--reader-tint); }
+}
+
+html:has(.reading-grammar-dialog[open]) { overflow: hidden; }
+html.reading-grammar-scrollbar:has(.reading-grammar-dialog[open]) { scrollbar-gutter: stable; }
+.reading-grammar-dialog {
+  position: fixed;
+  box-sizing: border-box;
+  width: min(33rem, calc(100% - 2rem));
+  max-height: min(42rem, calc(100dvh - 2rem));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--reader-line);
+  border-radius: 16px;
+  background: var(--reader-white);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.reading-grammar-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.reading-grammar-dialog::backdrop { background: rgb(20 26 34 / 54%); }
+
+.reading-grammar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 18px 12px 22px;
+  border-bottom: 1px solid var(--reader-line);
+  background: var(--reader-soft);
+}
+.reading-grammar-head h2 {
+  align-self: center;
+  min-width: 0;
+  margin: 0;
+  color: var(--reader-nav);
+  font: 700 clamp(1.15rem, 3vw, 1.42rem)/1.4 var(--reader-japanese);
+  overflow-wrap: anywhere;
+}
+.reading-grammar-head button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--reader-line);
+  border-radius: 50%;
+  background: var(--reader-white);
+  color: var(--reader-nav);
+  font: 400 1.36rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.reading-grammar-head button:hover { background: var(--reader-tint); }
+
+.reading-grammar-body {
+  padding: 18px 22px 22px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.reading-grammar-analysis + .reading-grammar-analysis {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--reader-line);
+}
+.reading-grammar-analysis h3 {
+  margin: 8px 0;
+  color: var(--reader-nav);
+  font: 700 1.1rem/1.55 var(--reader-japanese);
+}
+.reading-grammar-match {
+  margin: 0;
+  color: var(--muted);
+  font: 500 .9rem/1.5 var(--reader-japanese);
+}
+.reading-grammar-supplement {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  background: var(--reader-soft);
+  font-size: .81rem;
+  font-weight: 700;
+}
+.reading-grammar-reference {
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid var(--reader-line);
+  border-radius: 8px;
+  background: var(--reader-tint);
+  color: var(--reader-nav);
+  text-decoration: none;
+  font-size: .84rem;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.reading-grammar-reference + .reading-grammar-reference { margin-top: 6px; }
+.reading-grammar-reference:hover { border-color: var(--reader-accent); }
+.reading-grammar-reference-label { text-decoration: underline; text-underline-offset: .16em; }
+.reading-grammar-reference-pattern {
+  color: var(--ink);
+  font: 500 .88rem/1.5 var(--reader-japanese);
+}
+.reading-grammar-analysis dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 5px 12px;
+  margin: 10px 0 0;
+  font-size: .94rem;
+  line-height: 1.65;
+}
+.reading-grammar-analysis dt { color: var(--muted); font-weight: 700; }
+.reading-grammar-analysis dd { margin: 0; }
+.reading-grammar-related { margin-top: 8px; }
+.reading-grammar-related summary {
+  padding: 9px 0;
+  color: var(--reader-nav);
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.reading-grammar-related .reading-grammar-reference { background: var(--reader-white); }
+
+@media (max-width: 540px) {
+  .reader-grammar-aids { gap: 5px; }
+  .reader-grammar-aids button {
+    min-height: 44px;
+    padding-inline: clamp(5px, 2vw, 11px);
+  }
+  .reading-grammar-dialog {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(78dvh, 42rem);
+    margin: 0;
+    border-radius: 16px 16px 0 0;
+  }
+  .reading-grammar-head { padding: 8px 12px 8px 16px; }
+  .reading-grammar-body { padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+}
