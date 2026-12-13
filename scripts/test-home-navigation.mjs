@@ -144,6 +144,15 @@ try {
   const classLinks = sections.map(([module]) => navigation.routes[classLesson][module]);
   const selectedHub = page.locator("[data-selected-hub]");
 
+  async function assertHomeIcon() {
+    const link = page.getByRole("link", { name: "返回首頁", exact: true });
+    assert.equal(await link.getAttribute("href"), "index.html");
+    assert.equal(await link.innerText(), "");
+    assert(await link.locator('svg[aria-hidden="true"]').isVisible());
+    const box = await link.boundingBox();
+    assert(box.width >= 44 && box.height >= 44);
+  }
+
   async function chooseStudyLesson(lesson, expected) {
     await lessonPicker.locator("summary").click();
     const link = lessonPicker.locator(`[data-lesson-target="${lesson}"]`);
@@ -221,9 +230,9 @@ try {
     for (const [module] of modules) {
       await goto(page, navigation.routes[lesson][module]);
       await waitForVisit(page, lesson, module);
+      await assertHomeIcon();
       if (module === "reading") {
         assert.equal(await switcher.count(), 0);
-        assert.equal(await page.locator(".reader-course-link").getAttribute("href"), "index.html#lessons");
         assert.deepEqual(await links(page.locator(".reader-sections a")), expected);
         assert.equal(await page.locator(".reader-sections [aria-current=page]").getAttribute("href"), navigation.routes[lesson].reading);
         continue;
@@ -233,7 +242,6 @@ try {
       assert.deepEqual(await links(quickLinks), expected);
       assert.deepEqual(await links(currentActivity), module === group ? [navigation.routes[lesson][module]] : []);
       assert.deepEqual(await links(page.locator(".lesson-quick-sections .active")), [navigation.routes[lesson][group]]);
-      assert.equal(await page.locator(".book-course-link").getAttribute("href"), "index.html#lessons");
       assert.equal(await lessonPicker.locator(".book-hub-link").getAttribute("href"), navigation.hubs[lesson]);
       assert.deepEqual(await links(lessonPicker.locator("[data-lesson-target]")), navigation.lessons.map(target => navigation.routes[target][module]));
       const submenu = page.locator(".book-secondary-nav");
@@ -242,6 +250,7 @@ try {
     }
     await goto(page, navigation.hubs[lesson]);
     await waitForVisit(page, lesson, null);
+    await assertHomeIcon();
     await switcher.waitFor();
     assert.deepEqual(await links(quickLinks), expected);
     assert.equal(await currentActivity.count(), 0);
@@ -285,8 +294,16 @@ try {
   await page.locator('.reader-lesson-menu a[href="chapter-14-reading.html"]').click();
   await waitForVisit(page, 14, "reading");
   await page.locator(".reader-course-link").click();
+  await page.waitForURL(base + "index.html");
   await assertClassChoice();
+  assert.equal(await page.evaluate(() => scrollY), 0);
   assert.equal(await resume.getAttribute("href"), "chapter-14-reading.html");
+  await goto(page, "chapter-15-notes.html");
+  await page.locator(".book-course-link").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(base + "index.html");
+  await assertClassChoice();
+  assert.equal(await page.evaluate(() => scrollY), 0);
   await goto(page, "chapter-15-reading.html");
   await waitForVisit(page, 15, "reading");
   await home(page);

@@ -17,6 +17,10 @@ const groups = [
   { label: "練習工具", entries: [["review", "本課練習"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]] }
 ];
 
+export function buildHomeLink(layout) {
+  return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>`;
+}
+
 export function buildStudyHeader(navigation, lesson, route) {
   const { hubs, routes } = navigation;
   const group = groups.find(({ entries }) => entries.some(([module]) => module === route));
@@ -40,7 +44,7 @@ export function buildStudyHeader(navigation, lesson, route) {
   }).join("")}</nav>` : "";
   return `<header class="site-header book-study-header">
   <div class="book-study-top">
-    <a class="book-course-link" href="index.html#lessons">← 課程</a>
+    ${buildHomeLink("book")}
     <details class="book-lesson-picker">
       <summary><span>第 ${lesson} 課</span><span class="book-current-title" lang="ja">${lessons[lesson]}</span></summary>
       <nav class="book-lesson-menu" aria-label="切換課次">
