@@ -62,6 +62,9 @@
   padding: 0;
 }
 .book-vocabulary .vocab-card-column { position: static; }
+.book-vocabulary .vocab-settings { margin-top: 10px; gap: 6px; }
+.book-vocabulary .vocab-settings span { font-size: 1.1rem; }
+.book-vocabulary [data-book-vocab-supplement]:not([hidden]) { margin-top: 0; }
 .book-vocabulary .vocab-card,
 .book-flashcards .flashcard {
   display: grid;

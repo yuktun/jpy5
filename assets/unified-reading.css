@@ -364,7 +364,7 @@ html[data-theme="dark"] .focus-reader {
   background: var(--reader-white);
 }
 .reader-companion-inner { width: 100%; min-width: 0; }
-.reader-mobile-tabs { border-bottom: 1px solid var(--book-line); }
+.reader-header { border-bottom: 1px solid var(--book-line); }
 
 .reader-practice-nav {
   display: flex;
@@ -492,17 +492,10 @@ html:not(.reading-audio-dock-ready) .focus-reader .reading-audio-workspace audio
 
 @media (max-width: 959px) {
   .reader-workspace #reading-stage { width: min(820px, 100%); margin-inline: auto; }
-  .reader-mobile-tabs {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-  }
   .reader-companion { background: transparent; }
   .reader-companion-inner { width: min(776px, 100%); margin-inline: auto; }
   .focus-reader[data-reader-view-state="original"] .reader-companion,
   .focus-reader:not([data-reader-view-state="original"]) #reading-stage { display: none; }
-  .unified-reading-paragraph,
-  #reader-teacher-supplements, #teacher-culture, #teacher-main-idea, .focus-reader #teacher-writing { scroll-margin-top: 66px; }
 }
 
 @media (max-width: 540px) {

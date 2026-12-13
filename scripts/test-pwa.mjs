@@ -129,13 +129,13 @@ for (const module of conversationModules) {
   if (module === "ch17-conversation.js") {
     assert.doesNotMatch(source, /showModal\(/, "Lesson 17 must keep its inline answer-and-replay interface");
     const modes = source.match(/const renderers=\{([^}]+)\}/)?.[1].split(",");
-    assert(["dialogue","translation","comprehension","activities","focus","blanks","guide"].every(mode=>modes?.includes(mode)), "Lesson 17 must retain all completed listening study modes");
+    assert(["dialogue","comprehension","activities","focus","blanks","guide"].every(mode=>modes?.includes(mode)), "Lesson 17 must retain all completed listening study modes");
     continue;
   }
   if (["ch18-conversation.js", "ch19-conversation.js", "ch20-conversation.js"].includes(module)) {
     assert.doesNotMatch(source, /showModal\(/, "Lesson 18 must keep its inline answer-and-replay interface");
     const modes = source.match(/const renderers=\{([^}]+)\}/)?.[1].split(",");
-    assert(["dialogue","translation","comprehension","activities","focus","blanks","guide"].every(mode=>modes?.includes(mode)), `${module} must retain all completed listening study modes`);
+    assert(["dialogue","comprehension","activities","focus","blanks","guide"].every(mode=>modes?.includes(mode)), `${module} must retain all completed listening study modes`);
     assert.match(source, /const study = JPY5ListeningStudy\.attach\(audio, stage\)/, `${module} must attach the shared listening dock`);
     assert.match(source, /const segmentPlayer = study\.player/, `${module} must reuse the dock's verified segment player`);
     assert.match(source, /segmentPlayer\.play\(target\)/, `${module} must retain verified sentence replay`);

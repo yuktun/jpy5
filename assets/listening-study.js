@@ -95,7 +95,7 @@
     return player;
   }
 
-  function decorateDialogue(stage, translations) {
+  function decorateDialogue(stage, translations, translated, expanded) {
     const speakers = new Map();
     const dialogue = stage.querySelector(".dialogue-list");
     dialogue?.querySelectorAll(":scope > .dialogue-row").forEach((row, index) => {
@@ -126,7 +126,8 @@
       panels.className = "listening-line-panels";
       function inlineControl(text, name, panel) {
         panel.id = `listening-line-${index + 1}-${text === "譯" ? "translation" : "notes"}`;
-        panel.hidden = true;
+        panel.hidden = !(expanded.get(panel.id) ?? (text === "譯" && translated));
+        if (!panel.hidden) panel.querySelectorAll(".teacher-addition").forEach(note => { note.open = true; });
         const button = document.createElement("button");
         button.type = "button";
         button.className = "listening-line-control listening-line-reveal";
@@ -134,9 +135,11 @@
         button.title = name;
         button.setAttribute("aria-label", name);
         button.setAttribute("aria-controls", panel.id);
-        button.setAttribute("aria-expanded", "false");
+        if (text === "譯") button.dataset.lineTranslation = "";
+        button.setAttribute("aria-expanded", String(!panel.hidden));
         button.addEventListener("click", () => {
           panel.hidden = !panel.hidden;
+          expanded.set(panel.id, !panel.hidden);
           if (!panel.hidden) panel.querySelectorAll(".teacher-addition").forEach(note => { note.open = true; });
           button.setAttribute("aria-expanded", String(!panel.hidden));
         });
@@ -152,9 +155,21 @@
         paragraph.textContent = translation;
         inlineControl("譯", "顯示中文翻譯", paragraph);
       }
-      const notes = row.querySelectorAll(":scope > .teacher-addition");
-      if (notes.length) {
+      const notes = [...row.querySelectorAll(":scope > .teacher-addition")];
+      const overview = index === 0 && stage.querySelector("[data-dialogue-overview]");
+      if (notes.length || overview) {
         const panel = document.createElement("div");
+        function label(text) {
+          const title = document.createElement("h3");
+          title.className = "listening-note-label";
+          title.textContent = text;
+          panel.append(title);
+        }
+        if (overview) {
+          label("會話總覽");
+          panel.append(overview);
+          if (notes.length) label("本句筆記");
+        }
         panel.append(...notes);
         inlineControl("筆", "顯示老師筆記", panel);
       }
@@ -168,7 +183,71 @@
       const buttons = [...modes.querySelectorAll("[data-mode]")];
       const more = modes.querySelector(".listening-more");
       const summary = more.querySelector("summary");
-      const settings = document.querySelector(".listening-settings");
+      const tools = document.querySelector(".site-utilities");
+      const progress = document.querySelector(".listening-progress");
+      tools.querySelector(".site-utility-panel").append(progress);
+      progress.hidden = false;
+      const aids = document.querySelector(".listening-aids");
+      const kana = aids.querySelector("#furigana-toggle");
+      const full = aids.querySelector("[data-listening-translation]");
+      let translated = false;
+      let hideFocus = false;
+      const expanded = new Map();
+
+      function showTranslation(button, visible) {
+        button.setAttribute("aria-expanded", String(visible));
+        document.getElementById(button.getAttribute("aria-controls")).hidden = !visible;
+      }
+      full.onclick = () => {
+        translated = !translated;
+        full.setAttribute("aria-pressed", String(translated));
+        stage.querySelectorAll("[data-line-translation]").forEach(button => {
+          expanded.delete(button.getAttribute("aria-controls"));
+          showTranslation(button, translated);
+        });
+      };
+
+      function revealNote() {
+        const target = document.getElementById(location.hash.slice(1));
+        const panel = target?.closest(".listening-line-panels > div");
+        if (!panel || !stage.contains(panel)) return;
+        if (hideFocus) stage.querySelector("#toggle-focus")?.click();
+        if (panel.hidden) stage.querySelector('[aria-controls="' + panel.id + '"]').click();
+        target.querySelectorAll(".teacher-addition").forEach(note => { note.open = true; });
+        target.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+      window.addEventListener("hashchange", revealNote);
+
+      function updateAids(mode, furigana) {
+        const heading = stage.querySelector(".stage-heading");
+        const dialogue = mode === "dialogue";
+        kana.setAttribute("aria-pressed", String(furigana));
+        full.hidden = !dialogue;
+        full.setAttribute("aria-pressed", String(translated));
+        aids.replaceChildren(kana, full);
+        if (dialogue) {
+          const focus = heading.querySelector("#toggle-focus");
+          if (focus) {
+            aids.append(focus);
+            focus.addEventListener("click", () => {
+              hideFocus = focus.getAttribute("aria-pressed") === "false";
+              full.disabled = hideFocus;
+            });
+            if (hideFocus) focus.click();
+          }
+          const shadow = heading.querySelector("[data-shadow-start]");
+          if (shadow) {
+            aids.append(shadow);
+            heading.querySelector(".heading-actions")?.remove();
+          }
+          heading.append(aids);
+        } else if (heading) {
+          heading.after(aids);
+        } else {
+          stage.prepend(aids);
+        }
+      }
+
       const knownModes = new Set(buttons.map(button => button.dataset.mode));
       const aliases = new Map([["prompts", "comprehension"], ["expressions", "comprehension"]]);
       const normalize = mode => aliases.get(mode) || mode;
@@ -180,7 +259,6 @@
       });
       document.addEventListener("pointerdown", event => {
         if (!more.contains(event.target)) more.open = false;
-        if (!settings.contains(event.target)) settings.open = false;
       });
       more.addEventListener("keydown", event => {
         if (event.key !== "Escape") return;
@@ -188,24 +266,25 @@
         more.open = false;
         summary.focus();
       });
-      settings.addEventListener("keydown", event => {
-        if (event.key !== "Escape") return;
-        settings.open = false;
-        settings.querySelector("summary").focus();
-      });
-      settings.querySelector("button").addEventListener("click", () => {
-        settings.open = false;
-        settings.querySelector("summary").focus({preventScroll: true});
-      });
-
       return {
         player: prepareDock(audio),
         initialMode(saved) {
           const requested = normalize(new URLSearchParams(location.search).get("mode"));
           const previous = normalize(saved);
-          return knownModes.has(requested) ? requested : knownModes.has(previous) ? previous : "dialogue";
+          const mode = knownModes.has(requested) || requested === "translation" ? requested : previous;
+          translated = mode === "translation";
+          if (location.hash === "#teacher-dec05-overview") return "dialogue";
+          return knownModes.has(mode) ? mode : "dialogue";
         },
-        rendered(mode, translations) {
+        rendered(mode, translations, furigana) {
+          const previous = stage.dataset.listeningMode;
+          if (previous && previous !== mode) {
+            expanded.clear();
+            hideFocus = false;
+            full.disabled = false;
+            translated = false;
+          }
+          updateAids(mode, furigana);
           stage.dataset.listeningMode = mode;
           for (const button of buttons) {
             const active = button.dataset.mode === mode;
@@ -215,7 +294,10 @@
           const extra = more.querySelector("[data-mode].active");
           summary.classList.toggle("active", Boolean(extra));
           summary.setAttribute("aria-label", extra ? `更多練習，目前為${extra.textContent}` : "更多練習");
-          if (mode === "dialogue") decorateDialogue(stage, translations);
+          if (mode === "dialogue") {
+            decorateDialogue(stage, translations, translated, expanded);
+            if (!previous && location.hash) requestAnimationFrame(revealNote);
+          }
         },
       };
     },

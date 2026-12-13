@@ -14,16 +14,16 @@
   <script src="assets/pronunciation.js?v=1" defer></script>
   <link rel="stylesheet" href="assets/ch13-teacher-additions.css?v=2">
   <script src="assets/ch13-teacher-additions.js?v=2" defer></script>
-  <script src="assets/ch13-teacher-oct17.js?v=1" defer></script><script src="assets/vocabulary.js?v=book1" defer></script>
+  <script src="assets/ch13-teacher-oct17.js?v=1" defer></script><script src="assets/vocabulary.js?v=2026121302" defer></script>
   <script src="assets/teacher-supplements.js?v=1" defer></script>
     <link rel="manifest" href="manifest.webmanifest">
     <script src="assets/site-utilities.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/analytics.js" defer></script>
       <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
-  <link rel="stylesheet" href="assets/exercise-question-help.css?v=2">  <link rel="stylesheet" href="assets/study-design.css?v=20261213">
-  <link rel="stylesheet" href="assets/book-workbooks.css?v=20261213">
-  <script src="assets/book-workbooks.js?v=20261213" defer></script>
+  <link rel="stylesheet" href="assets/exercise-question-help.css?v=2">  <link rel="stylesheet" href="assets/study-design.css?v=2026121302">
+  <link rel="stylesheet" href="assets/book-workbooks.css?v=2026121302">
+  <script src="assets/book-workbooks.js?v=2026121302" defer></script>
 </head>
 <body>
   <header class="site-header book-study-header">
@@ -67,12 +67,12 @@
   <nav class="lesson-quick-switcher" aria-label="第 13 課學習導覽">
     <div class="lesson-quick-sections"><a href="chapter-13-vocabulary.html" class="active" aria-current="page">生字</a><a href="chapter-13-notes.html">文法</a><a href="chapter-13-reading.html">閱讀</a><a href="chapter-13-textbook.html">聽力</a><a href="chapter-13-review.html">練習</a></div>
   </nav>
+</header>
   <nav class="book-secondary-nav" aria-label="生字工具">
     <button type="button" data-vocab-cards aria-pressed="true" aria-controls="vocab-card">生字卡</button>
     <button type="button" data-vocab-list-toggle aria-pressed="false" aria-controls="book-vocab-list">詞表與搜尋</button>
-    <button type="button" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings">設定</button>
+    <button type="button" class="adverb-jump" data-vocab-adverbs aria-pressed="false" aria-controls="teacher-adverbs">老師副詞</button>
   </nav>
-</header>
   <main class="book-workbook book-vocabulary">
     <h1 class="book-sr-only">生字</h1>
 
@@ -80,7 +80,8 @@
       <div class="vocab-card-column">
         <div class="vocab-card-wrap"><button class="vocab-card" id="vocab-card" type="button" aria-label="翻面" aria-expanded="false"><span id="vocab-card-number"></span><div id="vocab-card-front"></div><div id="vocab-card-back" hidden></div><small id="vocab-flip-hint">點擊或按 Space 翻面</small></button><span id="vocab-card-speaker"></span></div>
         <div class="card-actions compact"><button id="vocab-prev" aria-label="上一張"><span aria-hidden="true">←</span><small aria-hidden="true">上一張</small></button><button class="danger" id="vocab-wrong" aria-label="答錯"><span aria-hidden="true">✕</span><small aria-hidden="true">答錯</small></button><button id="vocab-star" aria-label="收藏" aria-pressed="false"><span aria-hidden="true">☆</span><small aria-hidden="true">收藏</small></button><button class="success" id="vocab-right" aria-label="答對"><span aria-hidden="true">✓</span><small aria-hidden="true">答對</small></button><button id="vocab-next" aria-label="下一張"><span aria-hidden="true">→</span><small aria-hidden="true">下一張</small></button></div>
-        <div class="book-card-foot"><span id="vocab-progress"></span><a class="adverb-jump" href="#teacher-adverbs">老師副詞</a><a href="#vocab-sources">詞表來源</a></div>
+        <button type="button" class="book-workbook-button vocab-settings" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings"><span aria-hidden="true">⚙</span> 設定</button>
+        <div class="book-card-foot"><span id="vocab-progress"></span><a href="#vocab-sources">詞表來源</a></div>
       </div>
       <section class="vocab-list-column" id="book-vocab-list" aria-label="詞表與搜尋" hidden><div class="book-word-list-heading"><h2>詞彙表</h2><span id="vocab-count" role="status"></span></div>
         <div class="vocab-list-tools"><select id="list-section" aria-label="詞彙表分類"><option value="all">全部分類</option><option value="grammar">文法・練習</option><option value="speaking">話す・聞く</option><option value="reading">読む・書く</option><option value="sourceExtra">教科書補充</option></select><input class="search-input" id="vocab-search" type="search" aria-label="搜尋詞彙" placeholder="假名、漢字、原寫或中文"></div>

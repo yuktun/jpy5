@@ -96,7 +96,7 @@ function renderCard() {
     hint.hidden = !item;
     hint.textContent = showAnswer ? "點擊或按 Space 返回題目" : "點擊或按 Space 翻面";
   }
-  let helpHost=document.querySelector("[data-vocabulary-question-help]");if(!helpHost){helpHost=document.createElement("div");helpHost.dataset.vocabularyQuestionHelp="";($(".vocab-card-column .card-actions") || card).insertAdjacentElement("afterend",helpHost)}
+  let helpHost=document.querySelector("[data-vocabulary-question-help]");if(!helpHost){helpHost=document.createElement("div");helpHost.dataset.vocabularyQuestionHelp="";($(".vocab-card-column [data-card-settings]") || card).insertAdjacentElement("afterend",helpHost)}
   helpHost.innerHTML=item?(window.JPY5ExerciseHelp?.renderMemory({key:`vocabulary:${item.id}`,kind:"詞彙表記",direction:state.direction,prompt:frontText(item),source:{kind:"authored",label:"應用程式詞彙記憶練習（參考本課詞彙教材）"}})||""):"";
   $("#vocab-card-speaker").innerHTML = item ? pronunciation.button(item, "vocab-card-speak") : "";
   $("#vocab-card-number").textContent = item ? `${sectionLabel(item)} · ${state.index + 1} / ${deck.length}` : "沒有卡片";

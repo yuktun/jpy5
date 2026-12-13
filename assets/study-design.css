@@ -258,48 +258,45 @@ body { font-family: var(--book-sans); }
 .book-study-header .lesson-quick-sections a:hover,
 .reader-header .reader-sections a:hover { color: var(--book-primary); background: var(--book-soft); }
 
-/* The reader keeps this row outside its header so it can stick while reading. */
 .book-secondary-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 4px;
-  padding: 5px max(16px, (100% - var(--book-width)) / 2);
-  border-top: 1px solid var(--book-line);
-  background: var(--book-surface);
+  width: min(var(--book-width), calc(100% - 32px));
+  margin: 12px auto 0;
+  padding: 4px;
+  border: 1px solid var(--book-line);
+  border-radius: 13px;
+  background: var(--book-soft);
 }
 .book-secondary-nav :is(a, button, summary) {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   min-height: 44px;
   gap: 4px;
-  padding: 6px 12px;
+  margin: 0;
+  padding: 5px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--book-muted);
-  font: 650 .86rem/1.4 var(--book-sans);
+  font: 700 .93rem/1.4 var(--book-sans);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
-.book-secondary-nav :is(a, button, summary):hover { background: var(--book-soft); color: var(--book-primary); }
+.book-secondary-nav :is(a, button, summary):hover { color: var(--book-primary); }
 .book-secondary-nav :is(.active, [aria-pressed="true"]) {
-  background: var(--book-tint);
+  background: var(--book-surface);
   color: var(--book-primary);
-  font-weight: 750;
+  box-shadow: var(--book-shadow);
 }
-@media (max-width: 480px) {
-  .book-secondary-nav { gap: 2px; }
-  .book-secondary-nav :is(a, button, summary) { padding-inline: 7px; font-size: .82rem; }
-}
-@media (max-width: 360px) {
-  .book-secondary-nav.listening-modes > button,
-  .book-secondary-nav .listening-more > summary {
-    padding-inline: 6px;
-    font-size: min(.82rem, 4vw);
-  }
+@media (max-width: 540px) {
+  .book-secondary-nav { width: calc(100% - 24px); padding: 3px; margin-top: 10px; gap: 2px; }
+  .book-secondary-nav :is(a, button, summary) { min-height: 38px; padding-inline: 2px; font-size: min(.87rem, 4.5vw); }
 }
 
 @media (max-width: 680px) {
@@ -372,7 +369,7 @@ html[data-study-size="large"] { font-size: 112%; }
 
 .book-sr-only,
 .book-workbook-heading h1,
-.listening-intro h1,
+#listening-page-title,
 .book-review-intro h1 {
   position: absolute;
   width: 1px;

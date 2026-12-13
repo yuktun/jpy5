@@ -3,8 +3,8 @@
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/analytics.js" defer></script>
     <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
-  <link rel="stylesheet" href="assets/exercise-question-help.css?v=2">  <link rel="stylesheet" href="assets/study-design.css?v=20261213">
-  <link rel="stylesheet" href="assets/book-workbooks.css?v=20261213">
+  <link rel="stylesheet" href="assets/exercise-question-help.css?v=2">  <link rel="stylesheet" href="assets/study-design.css?v=2026121302">
+  <link rel="stylesheet" href="assets/book-workbooks.css?v=2026121302">
 </head>
 <body><header class="site-header book-study-header">
   <div class="book-study-top">
@@ -47,8 +47,8 @@
   <nav class="lesson-quick-switcher" aria-label="第 15 課學習導覽">
     <div class="lesson-quick-sections"><a href="chapter-15-vocabulary.html">生字</a><a href="chapter-15-notes.html">文法</a><a href="chapter-15-reading.html">閱讀</a><a href="chapter-15-textbook.html">聽力</a><a href="chapter-15-review.html" class="active">練習</a></div>
   </nav>
-  <nav class="book-secondary-nav" aria-label="練習工具"><a href="chapter-15-review.html">本課練習</a><a href="chapter-15-quiz.html" class="active" aria-current="page">文法測驗</a><a href="chapter-15-history.html">測驗紀錄</a></nav>
 </header>
+  <nav class="book-secondary-nav" aria-label="練習工具"><a href="chapter-15-review.html">本課練習</a><a href="chapter-15-quiz.html" class="active" aria-current="page">文法測驗</a><a href="chapter-15-history.html">測驗紀錄</a></nav>
 <main class="book-workbook book-quiz"><header class="book-workbook-heading"><h1>文法測驗</h1><p>24 題覆蓋意思、接續、情境、辨析、語感與語體。</p></header>
 <section class="quiz-setup" id="quiz-setup"><div class="book-quiz-resume"><p class="feedback" id="resume-message" aria-live="polite"></p><button class="primary-button" id="continue-quiz" hidden>繼續未完成測驗</button></div><h2>測驗設定</h2><div class="setup-block"><span>模式</span><div class="segmented"><button data-mode="practice"><strong>練習</strong><small>即時解釋</small></button><button data-mode="exam"><strong>考試</strong><small>最後評分</small></button></div></div><div class="setup-block"><span>題目</span><div class="filter-row" id="pattern-filters"></div></div><div class="setup-block inline"><label><input type="checkbox" id="random-order"> 隨機次序</label><label><input type="checkbox" id="wrong-only"> 只做上次錯題</label><label><input type="checkbox" id="starred-only"> 只做已標記</label></div><button class="primary-button" id="start-quiz">開始新測驗 →</button><p class="feedback" id="setup-message"></p></section>
 <section class="quiz-runner" id="quiz-runner" hidden><div class="quiz-progress"><span id="quiz-progress-text"></span><button id="quiz-star" class="chip">☆ 標記</button></div><div class="progress-bar"><i id="quiz-progress-bar"></i></div><article class="question-card"><p class="kicker" id="question-kind"></p><h2 id="question-prompt"></h2><div class="quiz-options" id="quiz-options"></div><p class="answer-explanation" id="answer-explanation" aria-live="polite"></p></article><div class="runner-actions"><button class="secondary-button" id="quit-quiz">退出</button><button class="primary-button" id="next-question">下一題 →</button></div></section>

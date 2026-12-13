@@ -36,6 +36,9 @@ try {
       const url = base + `chapter-${lesson}-reading.html`;
       await page.goto(url);
       await passage.locator(".translation-original").first().waitFor();
+      await page.evaluate(() => window.scrollTo({top: 500, behavior: "instant"}));
+      assert(await page.locator(".reader-mobile-tabs").evaluate(node => node.getBoundingClientRect().bottom < 0));
+      await page.evaluate(() => window.scrollTo({top: 0, behavior: "instant"}));
       assert.equal(await translationToggle.getAttribute("aria-pressed"), "false");
       assert.equal(await page.locator(".lesson-quick-switcher").count(), 0);
       assert.equal(await page.getByRole("button", { name: "雙語對照" }).count(), 0);

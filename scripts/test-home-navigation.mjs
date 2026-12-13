@@ -45,10 +45,10 @@ const sections = modules.slice(0, 5);
 const groupOf = { flashcards: "notes", quiz: "review", history: "review" };
 const secondaryOf = { notes: ["notes", "flashcards"], review: ["review", "quiz", "history"] };
 const submenuLabels = {
-  vocabulary: ["生字卡", "詞表與搜尋", "設定"],
+  vocabulary: ["生字卡", "詞表與搜尋", "老師副詞"],
   notes: ["文法筆記", "記憶卡"],
   reading: ["課文", "課後練習"],
-  textbook: ["完整會話", "中文翻譯", "重點句子", "更多練習"],
+  textbook: ["完整會話", "重點句子", "更多練習"],
   review: ["本課練習", "文法測驗", "測驗紀錄"]
 };
 
@@ -64,9 +64,9 @@ async function checkStudyRows(page, module) {
       labels: items.map(item => item.textContent.trim()),
       selected: items.filter(item => item.matches('.active, [aria-pressed="true"]')).length,
       widths: [...primary.children].map(item => Math.round(bounds(item).width)),
-      aligned: bounds(top).bottom === bounds(primary).top && bounds(primary).bottom === bounds(submenu).top
-        && bounds(items[0]).left === bounds(top).left && items.every(item =>
-          bounds(item).top === bounds(items[0]).top && bounds(item).right <= innerWidth),
+      aligned: bounds(top).bottom === bounds(primary).top && bounds(primary).bottom < bounds(submenu).top
+        && Math.abs(bounds(submenu).left - bounds(top).left) <= 4 && items.every(item =>
+          Math.abs(bounds(item).width - bounds(items[0]).width) < 1 && bounds(item).top === bounds(items[0]).top && bounds(item).right <= innerWidth),
       titleHeight: bounds(document.querySelector("main h1")).height
     };
   });

@@ -22,7 +22,7 @@ export function buildHomeLink(layout) {
 }
 
 function listeningNav(lesson) {
-  const dialogue = [["dialogue", "完整會話"], ["translation", "中文翻譯"], ["focus", "重點句子"]];
+  const dialogue = [["dialogue", "完整會話"], ["focus", "重點句子"]];
   const exercises = [
     ["comprehension", "聆聽第二部分", "課本 2. 聞いてみよう：1）內容理解・2）表現理解"],
     ["activities", "課本活動"],
@@ -50,7 +50,7 @@ function secondaryNav(navigation, lesson, route, group) {
   <nav class="book-secondary-nav" aria-label="生字工具">
     <button type="button" data-vocab-cards aria-pressed="true" aria-controls="vocab-card">生字卡</button>
     <button type="button" data-vocab-list-toggle aria-pressed="false" aria-controls="book-vocab-list">詞表與搜尋</button>
-    <button type="button" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings">設定</button>
+    <button type="button" class="adverb-jump" data-vocab-adverbs aria-pressed="false" aria-controls="teacher-adverbs">老師副詞</button>
   </nav>`;
   if (route === "textbook") return listeningNav(lesson);
   if (!group) return "";
@@ -111,6 +111,6 @@ export function buildStudyHeader(navigation, lesson, route) {
   </div>
   <nav class="lesson-quick-switcher" aria-label="第 ${lesson} 課學習導覽">
     <div class="lesson-quick-sections">${sections.map(sectionLink).join("")}</div>
-  </nav>${groupNav}
-</header>`;
+  </nav>
+</header>${groupNav}`;
 }

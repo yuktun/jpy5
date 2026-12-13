@@ -97,11 +97,19 @@ try {
       assert.equal(await search.inputValue(), query);
       await toggle.click();
       assert(await list.isVisible());
-      await page.locator('[data-card-settings]').click();
-      await page.keyboard.press('Escape');
+      if (!mobile) {
+        await page.locator('[data-card-settings]').click();
+        await page.keyboard.press('Escape');
+      }
       assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
       assert.equal(await search.inputValue(), query);
+      await page.locator('[data-vocab-adverbs]').click();
+      assert(await card.isHidden() && await list.isHidden());
+      assert(await page.locator('#teacher-adverbs').isVisible());
       await cards.click();
+      assert(await page.locator('#teacher-adverbs').isHidden());
+      assert.equal(await search.inputValue(), query);
+      assert(await page.locator('#vocab-card-back').isVisible());
       assert(await list.isHidden());
       assert.equal(await cards.getAttribute('aria-pressed'), 'true');
 

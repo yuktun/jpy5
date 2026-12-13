@@ -8,6 +8,8 @@
   if (!listButton) return;
 
   const cardsButton = document.querySelector('[data-vocab-cards]');
+  const adverbButton = document.querySelector('[data-vocab-adverbs]');
+  const layout = document.querySelector('.vocab-complete-layout');
   const page = document.querySelector('.book-vocabulary');
   const list = document.getElementById('book-vocab-list');
   const search = document.getElementById('vocab-search');
@@ -31,17 +33,18 @@
     word.style.fontSize = `${Math.max(minimum, Math.floor(base * (available - 2) / width))}px`;
   }
 
-  function showList(open) {
+  function showView(target) {
+    const open = list.contains(target);
+    const notes = adverbs.contains(target);
+    layout.hidden = notes;
+    adverbs.hidden = !notes;
+    if (notes && adverbs instanceof HTMLDetailsElement) adverbs.open = true;
+    sources.hidden = !sources.contains(target);
     list.hidden = !open;
     page.classList.toggle('is-list-open', open);
-    cardsButton.setAttribute('aria-pressed', String(!open));
+    cardsButton.setAttribute('aria-pressed', String(!open && !notes));
+    adverbButton.setAttribute('aria-pressed', String(notes));
     listButton.setAttribute('aria-pressed', String(open));
-  }
-
-  function showSupplement(target) {
-    adverbs.hidden = !adverbs.contains(target);
-    sources.hidden = !sources.contains(target);
-    if (target === adverbs && adverbs instanceof HTMLDetailsElement) adverbs.open = true;
   }
 
   function hashTarget() {
@@ -58,8 +61,7 @@
       search.dispatchEvent(new Event('input'));
       target = hashTarget();
     }
-    showSupplement(target);
-    showList(list.contains(target));
+    showView(target);
     if (!list.contains(target) && !adverbs.contains(target) && !sources.contains(target)) return;
     // Vocabulary rows are rendered before this script. Reveal their enclosing
     // panel before scrolling, including links opened from another lesson.
@@ -69,17 +71,17 @@
     requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
   }
 
-  function selectView(open) {
+  function selectView(view) {
     const target = hashTarget();
     if (list.contains(target) || adverbs.contains(target) || sources.contains(target)) {
       history.replaceState(history.state, '', location.pathname + location.search);
     }
-    showSupplement(null);
-    showList(open);
-    if (open) search.focus({ preventScroll: true });
+    showView(view);
+    if (view === list) search.focus({ preventScroll: true });
   }
-  cardsButton.addEventListener('click', () => selectView(false));
-  listButton.addEventListener('click', () => selectView(true));
+  cardsButton.addEventListener('click', () => selectView(null));
+  listButton.addEventListener('click', () => selectView(list));
+  adverbButton.addEventListener('click', () => selectView(adverbs));
   page.querySelectorAll('.book-card-foot a[href^="#"]').forEach(link => {
     link.addEventListener('click', () => {
       if (location.hash === link.hash) followHash();

@@ -310,7 +310,7 @@ try {
     await page.waitForSelector(".pwa-status");
   }
   await page.goto(`${base}chapter-20-vocabulary.html`);
-  await page.locator('.book-card-foot a[href="#teacher-adverbs"]').click();
+  await page.locator('[data-vocab-adverbs]').click();
   await page.locator("#teacher-adverbs [data-answer-toggle]").first().click();
   await page.goto(`${base}chapter-13-quiz.html`);
   assert(await page.locator("main").innerText());

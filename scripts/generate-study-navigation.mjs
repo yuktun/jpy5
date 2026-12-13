@@ -16,7 +16,7 @@ for (const path of paths) {
   // The reader owns its header and controls, sharing only the home link.
   const headerPattern = reader
     ? /<a class="reader-course-link"[^>]*>[\s\S]*?<\/a>/
-    : /<header class="site-header book-study-header">[\s\S]*?<\/header>/;
+    : /<header class="site-header book-study-header">[\s\S]*?<\/header>(?:\s*<nav class="book-secondary-nav[^"]*"[^>]*>[\s\S]*?<\/nav>)?/;
   if (!headerPattern.test(original)) throw new Error(`Missing shared study header in ${path}`);
   const header = reader ? buildHomeLink("reader") : buildStudyHeader(navigation, lesson, route).replaceAll("\n", newline);
   const updated = original.replace(headerPattern, header);
