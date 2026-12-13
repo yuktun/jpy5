@@ -1,6 +1,5 @@
-document.addEventListener("DOMContentLoaded", () => {
-  const data = window.JPY5_READING_GRAMMAR;
-  const stage = document.querySelector("#reading-stage");
+// Shared phrase matching, furigana preservation and anchored grammar popover.
+window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補充", onOpen } = {}) {
   const dialog = document.querySelector("[data-grammar-dialog]");
   if (!data?.sentences || !data.sources || !stage || !dialog || !dialog.show) return;
 
@@ -11,10 +10,6 @@ document.addEventListener("DOMContentLoaded", () => {
   const matchesByHit = new WeakMap();
   const books = { "初級 I": "beginner-1", "初級 II": "beginner-2", "中級 I": "intermediate-1" };
   const circledNumbers = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
-  const sentenceToggle = () => stage.querySelector("[data-reader-sentences]");
-  let grammarEnabled = false;
-  let restoreSentences = false;
-  let syncingSentenceToggle = false;
   let activeHit = null;
 
   function element(tag, className, text) {
@@ -52,7 +47,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return { text, parts };
   }
 
-  function annotate(scope, entries) {
+  function annotate(scope, entries, prepareHit) {
     if (!entries?.length || scope.querySelector("[data-grammar-hit]")) return;
     const index = indexBaseText(scope);
     if (!index) return;
@@ -94,6 +89,7 @@ document.addEventListener("DOMContentLoaded", () => {
         parent.setAttribute("aria-expanded", "false");
         parent.setAttribute("aria-label", tappedText);
         parent.tabIndex = 0;
+        prepareHit?.(parent, start, end);
         matchesByHit.set(parent, matches);
         fragment.append(parent);
       }
@@ -111,49 +107,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
     scope.replaceChildren(fragment);
-  }
-
-  function setSentenceMode(toggle, enabled) {
-    if (!toggle || (toggle.getAttribute("aria-pressed") === "true") === enabled) return;
-    syncingSentenceToggle = true;
-    try { toggle.click(); } finally { syncingSentenceToggle = false; }
-  }
-
-  function refresh() {
-    const sentences = sentenceToggle();
-    if (!sentences) return;
-    let grammar = stage.querySelector("[data-reader-grammar]");
-    if (!grammar) {
-      grammar = element("button", null, "文法註釋");
-      grammar.type = "button";
-      grammar.dataset.readerGrammar = "";
-      sentences.after(grammar);
-      sentences.parentElement.classList.add("reader-grammar-aids");
-    }
-    grammar.setAttribute("aria-pressed", String(grammarEnabled));
-    if (!grammarEnabled) return;
-
-    setSentenceMode(sentences, false);
-    const heading = stage.querySelector(".reader-article-heading h1");
-    if (heading) annotate(heading, data.sentences.title);
-    for (const sentence of stage.querySelectorAll(".translation-original [data-reading-sentence]")) {
-      annotate(sentence, data.sentences[sentence.dataset.readingSentence]);
-    }
-    for (const [index, hit] of stage.querySelectorAll("[data-grammar-hit]").entries()) {
-      hit.classList.toggle("reading-grammar-hit-alternate", index % 2 === 1);
-    }
-  }
-
-  function exitGrammar() {
-    grammarEnabled = false;
-    closeGrammar();
-    const parents = new Set();
-    for (const hit of stage.querySelectorAll("[data-grammar-hit]")) {
-      parents.add(hit.parentElement);
-      hit.replaceWith(...hit.childNodes);
-    }
-    parents.forEach(parent => parent.normalize());
-    refresh();
   }
 
   function referenceLink(ref, badge = false) {
@@ -194,7 +147,7 @@ document.addEventListener("DOMContentLoaded", () => {
     section.dataset.grammarAnalysis = key;
     const primary = source.refs.find(ref => !ref.related);
     const badge = primary && referenceLink(primary, true);
-    section.append(badge || element("span", "reading-grammar-badge", "本文補充"));
+    section.append(badge || element("span", "reading-grammar-badge", supplement));
 
     // A standalone plain-form ending can be shown by itself (e.g. らしい).
     const ending = source.pattern.match(/^普通形＋([ぁ-ゖ]{2,})$/)?.[1];
@@ -264,7 +217,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function openGrammar(hit, point) {
     const matches = matchesByHit.get(hit);
-    if (!grammarEnabled || !matches) return;
+    if (!matches) return;
     if (activeHit === hit && dialog.open) {
       closeGrammar(true);
       return;
@@ -282,6 +235,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (Math.max(belowRoom, aboveRoom) <= 0) return;
 
     analyses.replaceChildren(...matches.map(analysis));
+    onOpen?.(hit, analyses);
     setActiveHit(hit);
     content.scrollTop = 0;
     dialog.style.width = `${width}px`;
@@ -300,24 +254,10 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   stage.addEventListener("click", event => {
-    if (event.target.closest("[data-reader-grammar]")) {
-      if (grammarEnabled) {
-        exitGrammar();
-        setSentenceMode(sentenceToggle(), restoreSentences);
-      } else {
-        restoreSentences = sentenceToggle()?.getAttribute("aria-pressed") === "true";
-        grammarEnabled = true;
-        refresh();
-      }
-    } else if (grammarEnabled && !syncingSentenceToggle && event.target.closest("[data-reader-sentences]")) {
-      // Unwrap before the audio handler reapplies the interactive sentence role.
-      exitGrammar();
-    } else {
-      const hit = event.target.closest("[data-grammar-hit]");
-      if (!hit) return;
-      event.stopPropagation();
-      openGrammar(hit, event.detail ? event : null);
-    }
+    const hit = event.target.closest("[data-grammar-hit]");
+    if (!hit) return;
+    event.stopPropagation();
+    openGrammar(hit, event.detail ? event : null);
   }, true);
 
   stage.addEventListener("keydown", event => {
@@ -356,11 +296,93 @@ document.addEventListener("DOMContentLoaded", () => {
   window.visualViewport?.addEventListener("resize", () => closeGrammar());
   window.visualViewport?.addEventListener("scroll", () => closeGrammar());
 
+  function alternate() {
+    for (const [index, hit] of stage.querySelectorAll("[data-grammar-hit]").entries()) {
+      hit.classList.toggle("reading-grammar-hit-alternate", index % 2 === 1);
+    }
+  }
+
+  function closeIfDetached() {
+    if (activeHit && !stage.contains(activeHit)) closeGrammar();
+  }
+
+  return { annotate, alternate, closeGrammar, closeIfDetached };
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+  const data = window.JPY5_READING_GRAMMAR;
+  const stage = document.querySelector("#reading-stage");
+  const annotations = window.JPY5GrammarAnnotations(stage, data);
+  if (!annotations) return;
+  const { annotate, alternate, closeGrammar, closeIfDetached } = annotations;
+  const sentenceToggle = () => stage.querySelector("[data-reader-sentences]");
+  let grammarEnabled = false;
+  let restoreSentences = false;
+  let syncingSentenceToggle = false;
+
+  function setSentenceMode(toggle, enabled) {
+    if (!toggle || (toggle.getAttribute("aria-pressed") === "true") === enabled) return;
+    syncingSentenceToggle = true;
+    try { toggle.click(); } finally { syncingSentenceToggle = false; }
+  }
+
+  function refresh() {
+    const sentences = sentenceToggle();
+    if (!sentences) return;
+    let grammar = stage.querySelector("[data-reader-grammar]");
+    if (!grammar) {
+      grammar = document.createElement("button");
+      grammar.textContent = "文法註釋";
+      grammar.type = "button";
+      grammar.dataset.readerGrammar = "";
+      sentences.after(grammar);
+      sentences.parentElement.classList.add("reader-grammar-aids");
+    }
+    grammar.setAttribute("aria-pressed", String(grammarEnabled));
+    if (!grammarEnabled) return;
+
+    setSentenceMode(sentences, false);
+    const heading = stage.querySelector(".reader-article-heading h1");
+    if (heading) annotate(heading, data.sentences.title);
+    for (const sentence of stage.querySelectorAll(".translation-original [data-reading-sentence]")) {
+      annotate(sentence, data.sentences[sentence.dataset.readingSentence]);
+    }
+    alternate();
+  }
+
+  function exitGrammar() {
+    grammarEnabled = false;
+    closeGrammar();
+    const parents = new Set();
+    for (const hit of stage.querySelectorAll("[data-grammar-hit]")) {
+      parents.add(hit.parentElement);
+      hit.replaceWith(...hit.childNodes);
+    }
+    parents.forEach(parent => parent.normalize());
+    refresh();
+  }
+
+  stage.addEventListener("click", event => {
+    if (event.target.closest("[data-reader-grammar]")) {
+      if (grammarEnabled) {
+        exitGrammar();
+        setSentenceMode(sentenceToggle(), restoreSentences);
+      } else {
+        restoreSentences = sentenceToggle()?.getAttribute("aria-pressed") === "true";
+        grammarEnabled = true;
+        refresh();
+      }
+    } else if (grammarEnabled && !syncingSentenceToggle && event.target.closest("[data-reader-sentences]")) {
+      // Unwrap before the audio handler reapplies the interactive sentence role.
+      exitGrammar();
+    }
+  }, true);
+
   new MutationObserver(() => closeGrammar()).observe(document.body, {
     attributeFilter: ["data-reader-view-state"]
   });
   new MutationObserver(() => {
-    if (activeHit && !stage.contains(activeHit)) closeGrammar();
+    closeIfDetached();
     refresh();
   }).observe(stage, { childList: true, subtree: true });
   refresh();

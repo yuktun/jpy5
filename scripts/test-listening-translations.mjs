@@ -67,7 +67,7 @@ try {
     }
     if ([14, 15, 16].includes(lesson.number)) {
       const marathon = lesson.number === 16;
-      await chooseListeningMode(page, marathon ? "activities" : "comprehension");
+      await chooseListeningMode(page, "activities");
       const ruby = await page.locator("ruby").evaluateAll(nodes => nodes.map(node => [node.firstChild.textContent, node.querySelector("rt").textContent]));
       const expected = marathon ? [["市民", "しみん"], ["大会", "たいかい"], ["幸", "さいわ"]] : [["聞", "き"], ["取", "と"]];
       for (const [baseText, kana] of expected) assert(ruby.some(([base, rt]) => base === baseText && rt === kana), `Lesson ${lesson.number} listening reading of ${baseText}`);

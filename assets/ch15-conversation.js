@@ -63,18 +63,85 @@ document.addEventListener("DOMContentLoaded", () => {
     dialog.showModal();
   }
 
+  // Only the dialogue text changes when toggling annotations. Keep the existing
+  // player, line controls, translation state and teacher panels in place.
+  const grammarData = window.JPY5_LISTENING_GRAMMAR;
+  const focusDetail = document.querySelector("[data-grammar-focus-detail]");
+  const grammar = window.JPY5GrammarAnnotations?.(stage, grammarData, {
+    supplement: "會話補充",
+    onOpen(hit, analyses) {
+      const id = hit.dataset.grammarFocus;
+      if (!id) return;
+      const title = analyses.querySelector("h2");
+      const header = document.createElement("div");
+      header.className = "listening-grammar-heading";
+      title.replaceWith(header);
+      header.append(title, focusDetail);
+      focusDetail.hidden = false;
+      focusDetail.onclick = () => {
+        grammar.closeGrammar(true);
+        showFocusDetail(id);
+      };
+    },
+  });
+  const grammarButton = document.createElement("button");
+  grammarButton.type = "button";
+  grammarButton.dataset.listeningGrammar = "";
+  grammarButton.textContent = "文法註釋";
+  grammarButton.setAttribute("aria-pressed", "false");
+  grammarButton.onclick = () => {
+    const enabled = grammarButton.getAttribute("aria-pressed") !== "true";
+    grammarButton.setAttribute("aria-pressed", String(enabled));
+    paintDialogueText();
+  };
+
+  function paintDialogueText() {
+    grammar?.closeGrammar();
+    const enabled = grammar && grammarButton.getAttribute("aria-pressed") === "true";
+    const concealed = stage.querySelector("#toggle-focus").getAttribute("aria-pressed") === "false";
+    const title = stage.querySelector(".stage-heading h2");
+    title.innerHTML = ruby(data.title);
+    if (enabled) grammar.annotate(title, grammarData.sentences.title);
+    stage.querySelectorAll(".dialogue-list > .dialogue-row > p").forEach((line, index) => {
+      const row = data.dialogue[index];
+      const [, before, id, after] = row;
+      const entries = grammarData?.sentences[index + 1];
+      // A blank must never be revealed by another annotation in the same turn.
+      if (enabled && entries?.length && !(concealed && id)) {
+        line.innerHTML = ruby(completeDialogueText(row));
+        const focusEnd = id && before.length + item(id).jp.length;
+        grammar.annotate(line, entries, (hit, start, end) => {
+          if (id && start < focusEnd && end > before.length) hit.dataset.grammarFocus = id;
+        });
+        return;
+      }
+      line.innerHTML = ruby(before);
+      if (!id) return;
+      const focus = document.createElement("button");
+      focus.type = "button";
+      focus.className = "focus-line";
+      focus.dataset.focusLine = id;
+      focus.disabled = concealed;
+      focus.setAttribute("aria-haspopup", "dialog");
+      focus.setAttribute("aria-label", concealed ? "底線句已隱藏" : "查看底線句解釋");
+      focus.innerHTML = concealed ? "＿＿＿＿＿＿＿＿" : ruby(item(id).jp);
+      focus.onclick = () => showFocusDetail(id);
+      line.append(focus);
+      line.insertAdjacentHTML("beforeend", ruby(after || ""));
+    });
+    if (enabled) grammar.alternate();
+  }
+
   function renderDialogue() {
     stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">課本 3. もう一度聞こう</p><h2>${ruby(data.title)}</h2></div><button id="toggle-focus" type="button" aria-pressed="true">底線句</button></div><div id="teacher-dec05-overview" data-dialogue-overview>${teacher?.block(teacher.overview,state.furigana)||""}</div><div class="dialogue-list">${data.dialogue.map(row => {
-      const [speaker,before,id,after] = row;
-      const focus = id ? `<button class="focus-line" data-focus-line="${id}" data-answer-text="${esc(item(id).jp)}" type="button" aria-haspopup="dialog" aria-label="查看底線句解釋">${ruby(item(id).jp)}</button>` : "";
-      return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}${teacher?.dialogue(completeDialogueText(row),state.furigana)||""}</article>`;
+      const [speaker,,id] = row;
+      return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p></p>${id ? listenButton(id,"播放這句") : ""}${teacher?.dialogue(completeDialogueText(row),state.furigana)||""}</article>`;
     }).join("")}</div>`;
-    let hidden = false;
     stage.querySelector("#toggle-focus").onclick = e => {
-      hidden = !hidden;
-      stage.querySelectorAll(".focus-line").forEach(x => { x.innerHTML = hidden ? "＿＿＿＿＿＿＿＿" : ruby(x.dataset.answerText); x.disabled=hidden; });
+      const hidden = e.currentTarget.getAttribute("aria-pressed") === "true";
       e.currentTarget.setAttribute("aria-pressed", String(!hidden));
       e.currentTarget.classList.toggle("active", hidden);
+      paintDialogueText();
     };
   }
   const completeDialogueText = row => {
@@ -198,7 +265,13 @@ document.addEventListener("DOMContentLoaded", () => {
     (renderers[state.mode] || renderDialogue)();
     study.rendered(state.mode, data.translation, state.furigana);
     stage.querySelectorAll('.conversation-options button,.sentence-build button,.word-bank button,.card-answer-label + strong,.mistake-list h3').forEach(node=>node.innerHTML=ruby(node.textContent));
-    stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));
+    if (state.mode === "dialogue") {
+      if (grammar) stage.querySelector(".listening-aids").append(grammarButton);
+      paintDialogueText();
+    } else {
+      grammar?.closeGrammar();
+      grammarButton.setAttribute("aria-pressed", "false");
+    }
     stage.querySelectorAll("[data-listen]").forEach(b => b.onclick = () => play(b.dataset.listen));
     stage.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id=b.dataset.star; state.stars[id] = !state.stars[id]; save(); render(); });
     stage.querySelectorAll("[data-card-nav]").forEach(b => b.onclick = () => { state.card=(state.card+(b.dataset.cardNav==="next"?1:data.items.length-1))%data.items.length; state.flipped=false; save(); render(); });

@@ -1,11 +1,11 @@
-.focus-reader {
+.focus-reader, .book-listening-page {
   --reading-grammar-blue: #174478;
   --reading-grammar-alternate: #942b3d;
   --reading-grammar-underline-ink: 72%;
   --reading-grammar-border: #779cc7;
 }
 
-html[data-theme="dark"] .focus-reader {
+html[data-theme="dark"] :is(.focus-reader, .book-listening-page) {
   --reading-grammar-blue: #92c5ff;
   --reading-grammar-alternate: #7de0c0;
   --reading-grammar-underline-ink: 44%;
@@ -25,10 +25,11 @@ html[data-theme="dark"] .focus-reader {
 
 .reading-grammar-hit-alternate { --grammar-hit-ink: var(--reading-grammar-alternate); }
 html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-style: dotted; }
-:is(.reader-article-heading, .reader-workspace .translation-original) .reading-grammar-hit rt { color: inherit; }
+:is(.reader-article-heading, .reader-workspace .translation-original, .dialogue-row) .reading-grammar-hit rt { color: inherit; }
 
-.focus-reader .reading-grammar-hit:focus-visible {
+:is(.focus-reader, .book-listening-page) .reading-grammar-hit:focus-visible {
   background: var(--reader-tint);
+  outline: 2px solid var(--reader-nav);
   outline-offset: 2px;
 }
 
@@ -160,7 +161,63 @@ html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-s
   font: 500 .84rem/1.5 var(--reader-japanese);
 }
 
+.book-listening-page {
+  --reader-white: var(--book-surface);
+  --reader-tint: var(--book-tint);
+  --reader-nav: var(--book-primary);
+  --reader-line: var(--book-line);
+  --reader-japanese: var(--book-ja);
+}
+
+/* Keep the textbook targets visible as a group without nesting buttons. */
+.reading-grammar-hit[data-grammar-focus]:not([data-grammar-open]) {
+  background: var(--book-tint);
+}
+
+.book-listening-page .stage-heading h2 .reading-grammar-hit {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.listening-grammar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  clear: both;
+  margin-top: 3px;
+}
+
+.book-listening-page .reading-grammar-badge,
+.listening-grammar-heading h2 { text-wrap: balance; }
+
+[data-grammar-focus-detail] {
+  flex: none;
+  padding: 6px 8px;
+  min-height: 36px;
+  border: 1px solid var(--book-line);
+  border-radius: 8px;
+  background: var(--book-surface);
+  color: var(--book-primary);
+  font: 700 .82rem/1.4 var(--book-sans);
+  cursor: pointer;
+}
+
+[data-grammar-focus-detail]:hover { background: var(--book-tint); }
+
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]) .book-listening-page {
+    --reading-grammar-blue: #92c5ff;
+    --reading-grammar-alternate: #7de0c0;
+    --reading-grammar-underline-ink: 44%;
+    --reading-grammar-border: #a7c2e8;
+  }
+}
+
 @media (max-width: 540px) {
+  .listening-aids:has([data-listening-grammar]) button:not([hidden]) {
+    padding-inline: clamp(5px, 2vw, 11px);
+  }
   .reader-grammar-aids { gap: 5px; }
   .reader-grammar-aids button {
     min-height: 44px;
