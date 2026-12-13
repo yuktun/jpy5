@@ -56,7 +56,6 @@ html[data-theme="dark"] .focus-reader {
 .reader-header {
   position: relative;
   z-index: 20;
-  border-bottom: 1px solid var(--reader-line);
   background: var(--reader-white);
 }
 
@@ -74,7 +73,7 @@ html[data-theme="dark"] .focus-reader {
   padding-block: 10px;
 }
 
-.reader-header-actions { display: flex; gap: 9px; margin-left: auto; }
+.reader-header-actions { display: flex; gap: 8px; margin-left: auto; }
 .reader-header details, .reader-more { position: relative; }
 .reader-header summary, .reader-more summary { list-style: none; }
 .reader-header summary::-webkit-details-marker, .reader-more summary::-webkit-details-marker { display: none; }
@@ -115,7 +114,7 @@ html[data-theme="dark"] .focus-reader {
 .reader-header-row .reader-tools summary::after { content: none; }
 .reader-header-row .reader-tools summary > span:first-child { font-size: 1.05em; }
 .reader-lesson { min-width: 0; }
-.reader-lesson summary { max-width: min(37vw, 420px); justify-content: space-between; gap: 11px; }
+.reader-lesson summary { max-width: 100%; gap: 8px; }
 .reader-lesson summary::after, .reader-more summary::after { content: "▾"; flex: none; font-size: .72em; }
 .reader-lesson[open] summary::after, .reader-more[open] summary::after { content: "▴"; }
 .reader-lesson summary span { overflow: hidden; text-overflow: ellipsis; }
@@ -150,21 +149,6 @@ html[data-theme="dark"] .focus-reader {
 .reader-display-panel button { min-width: 0; flex: 1; padding-inline: 7px; font-weight: 700; }
 .reader-display-panel button:disabled { opacity: .45; cursor: default; }
 
-.reader-sections { gap: 4px; min-height: 42px; }
-.reader-sections a {
-  display: grid;
-  place-items: center;
-  min-height: 42px;
-  padding: 5px 13px 8px;
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  text-decoration: none;
-  font-size: .93rem;
-  font-weight: 750;
-}
-.reader-sections a:hover { color: var(--reader-nav); }
-.reader-sections [aria-current="page"] { color: var(--reader-nav); border-bottom-color: var(--reader-accent); }
-
 .reader-source-dialog {
   width: min(550px, calc(100vw - 32px));
   padding: 22px;
@@ -181,7 +165,6 @@ html[data-theme="dark"] .focus-reader {
 
 .focus-reader .reader-shell { min-height: 70vh; overflow: visible; background: var(--reader-cream); }
 .reader-workspace { max-width: 1760px; min-width: 0; margin-inline: auto; }
-.reader-mobile-tabs { display: none; }
 .reader-workspace #reading-stage {
   width: auto;
   min-width: 0;
@@ -195,17 +178,6 @@ html[data-theme="dark"] .focus-reader {
   padding: 0 0 18px;
   border-bottom: 1px solid var(--reader-line);
   text-align: center;
-}
-.reader-lesson-caption {
-  display: inline-block;
-  margin: 0;
-  padding: 2px .8em;
-  border-radius: 999px;
-  color: var(--muted);
-  background: var(--reader-soft);
-  font-size: .77rem;
-  font-weight: 750;
-  letter-spacing: .035em;
 }
 .reader-article-heading h1 {
   margin: calc(.26em + 8px) auto .46em;
@@ -392,34 +364,7 @@ html[data-theme="dark"] .focus-reader {
   background: var(--reader-white);
 }
 .reader-companion-inner { width: 100%; min-width: 0; }
-.reader-mobile-tabs {
-  gap: 4px;
-  padding: 4px;
-  border: 1px solid var(--reader-line);
-  border-radius: 13px;
-  background: var(--reader-soft);
-}
-.reader-mobile-tabs button {
-  flex: 1;
-  min-width: 0;
-  min-height: 42px;
-  padding: 5px;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  color: var(--muted);
-  background: transparent;
-  font: inherit;
-  font-size: .94rem;
-  font-weight: 750;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.reader-mobile-tabs button[aria-pressed="true"] {
-  border-color: color-mix(in srgb, var(--reader-line) 60%, transparent);
-  color: var(--reader-nav);
-  background: var(--reader-white);
-  box-shadow: var(--reader-shadow);
-}
+.reader-mobile-tabs { border-bottom: 1px solid var(--book-line); }
 
 .reader-practice-nav {
   display: flex;
@@ -551,10 +496,6 @@ html:not(.reading-audio-dock-ready) .focus-reader .reading-audio-workspace audio
     position: sticky;
     top: 0;
     z-index: 10;
-    display: flex;
-    width: min(776px, calc(100% - 36px));
-    margin: 10px auto 0;
-    box-shadow: 0 0 0 5px var(--reader-cream);
   }
   .reader-companion { background: transparent; }
   .reader-companion-inner { width: min(776px, 100%); margin-inline: auto; }
@@ -565,23 +506,9 @@ html:not(.reading-audio-dock-ready) .focus-reader .reading-audio-workspace audio
 }
 
 @media (max-width: 540px) {
-  .reader-header-row, .reader-sections { padding-inline: 12px; }
-  .reader-header-row { gap: 6px; min-height: 60px; padding-block: 8px; }
-  .reader-header-actions { gap: 5px; }
-  .reader-course-link, .reader-header-row summary { min-height: 42px; padding-inline: 7px; font-size: .83rem; }
-  .reader-header-row .reader-display summary { font-size: .94rem; }
-  .reader-lesson { flex: 1; }
-  .reader-lesson summary { max-width: 100%; gap: 5px; }
-  .reader-lesson-title { display: none; }
-  .reader-lesson-menu { inset-inline-start: -62px; width: calc(100vw - 24px); }
-  .reader-sections { gap: 0; }
-  .reader-sections a { min-width: 0; flex: 1; padding-inline: 0; }
-  .reader-mobile-tabs { width: calc(100% - 24px); padding: 3px; }
-  .reader-mobile-tabs button { min-height: 38px; font-size: .87rem; }
   .reader-workspace #reading-stage { padding: 17px 12px 24px; }
   .reader-article-heading { padding-bottom: 13px; }
   .reader-article-heading h1 { font-size: clamp(1.68rem, 6.5vw, 2.25rem); }
-  .reader-lesson-caption { font-size: .7rem; }
   .reader-aids { gap: 6px; }
   .reader-aids button { min-height: 36px; padding-inline: 11px; font-size: .81rem; }
   .unified-reading-paragraph { padding: 12px 13px 16px; border-radius: 14px; }

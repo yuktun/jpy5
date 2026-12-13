@@ -4,10 +4,11 @@
   settingsButton.addEventListener('click', () => settings.showModal());
   settings.addEventListener('close', () => settingsButton.focus({ preventScroll: true }));
 
-  const listToggle = document.querySelector('[data-vocab-list-toggle]');
-  if (!listToggle) return;
+  const listButton = document.querySelector('[data-vocab-list-toggle]');
+  if (!listButton) return;
 
-  const page = listToggle.closest('main');
+  const cardsButton = document.querySelector('[data-vocab-cards]');
+  const page = document.querySelector('.book-vocabulary');
   const list = document.getElementById('book-vocab-list');
   const search = document.getElementById('vocab-search');
   const adverbs = document.getElementById('teacher-adverbs');
@@ -33,8 +34,8 @@
   function showList(open) {
     list.hidden = !open;
     page.classList.toggle('is-list-open', open);
-    listToggle.setAttribute('aria-expanded', String(open));
-    listToggle.textContent = open ? (desktop.matches ? '收起詞表' : '返回記憶卡') : '詞表與搜尋';
+    cardsButton.setAttribute('aria-pressed', String(!open));
+    listButton.setAttribute('aria-pressed', String(open));
   }
 
   function showSupplement(target) {
@@ -68,8 +69,7 @@
     requestAnimationFrame(() => target.scrollIntoView({ block: 'start', behavior: 'instant' }));
   }
 
-  listToggle.addEventListener('click', () => {
-    const open = list.hidden;
+  function selectView(open) {
     const target = hashTarget();
     if (list.contains(target) || adverbs.contains(target) || sources.contains(target)) {
       history.replaceState(history.state, '', location.pathname + location.search);
@@ -77,7 +77,9 @@
     showSupplement(null);
     showList(open);
     if (open) search.focus({ preventScroll: true });
-  });
+  }
+  cardsButton.addEventListener('click', () => selectView(false));
+  listButton.addEventListener('click', () => selectView(true));
   page.querySelectorAll('.book-card-foot a[href^="#"]').forEach(link => {
     link.addEventListener('click', () => {
       if (location.hash === link.hash) followHash();
@@ -85,8 +87,7 @@
   });
   desktop.addEventListener('change', () => {
     const focusWasInCard = page.querySelector('.vocab-card-column').contains(document.activeElement);
-    showList(!list.hidden);
-    if (focusWasInCard && !desktop.matches && !list.hidden) listToggle.focus({ preventScroll: true });
+    if (focusWasInCard && !desktop.matches && !list.hidden) listButton.focus({ preventScroll: true });
   });
   addEventListener('hashchange', followHash);
   followHash();

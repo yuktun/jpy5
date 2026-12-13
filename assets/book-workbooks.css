@@ -17,7 +17,7 @@
   width: min(var(--workbook-width), calc(100% - 40px));
   min-height: 0;
   margin: 0 auto;
-  padding: 34px 0 64px;
+  padding: 22px 0 64px;
   color: var(--book-ink);
   font-family: var(--book-sans);
 }
@@ -25,24 +25,15 @@
 .book-workbook [hidden] { display: none !important; }
 .book-workbook :focus-visible { outline: 2px solid var(--book-primary); outline-offset: 3px; }
 .book-workbook-heading { margin: 0 0 18px; }
-.book-vocabulary .book-workbook-heading,
 .book-flashcards .book-workbook-heading,
 .book-history .book-workbook-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 10px 16px;
   flex-wrap: wrap;
 }
-.book-workbook-heading h1 {
-  margin: 0;
-  font-size: clamp(1.52rem, 3vw, 2.05rem);
-  font-weight: 700;
-  letter-spacing: .02em;
-  line-height: 1.4;
-}
-.book-workbook-heading p { margin: 10px 0 0; color: var(--book-muted); font-size: .94rem; line-height: 1.7; }
-.book-workbook-actions { display: flex; gap: 8px; }
+.book-workbook-heading p { margin: 0; color: var(--book-muted); font-size: .94rem; line-height: 1.7; }
 .book-workbook-button {
   display: inline-flex;
   align-items: center;
@@ -364,7 +355,6 @@
 
 /* Grammar notebook and anchored table of contents. */
 .book-notes { --workbook-width: 1110px; }
-.book-notes .book-workbook-heading h1 { margin-bottom: 6px; }
 .book-notes-jump { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .book-notes-jump a { color: var(--book-primary); font-size: .85rem; text-underline-offset: 3px; }
 .book-notes-index { display: none; }

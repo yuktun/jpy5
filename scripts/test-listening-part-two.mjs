@@ -74,8 +74,10 @@ try {
         assert.equal(await page.locator('#listening-part-1 textarea').first().inputValue(),'之前的內容答案');
         assert.equal(await page.locator('#listening-part-2 textarea').first().inputValue(),'之前的表現答案');
       }
-      const entry = page.getByRole('button',{name:'聆聽第二部分',exact:true});
+      const entry = page.locator('.listening-more [data-mode="comprehension"]');
       await chooseListeningMode(page, "comprehension");
+      assert.equal(await entry.textContent(), "聆聽第二部分");
+      assert.equal(await page.locator(".listening-more summary.active").getAttribute("aria-label"), "更多練習，目前為聆聽第二部分");
       assert.equal(await entry.evaluate(button=>button.classList.contains('active')),true);
       assert.match(await page.locator('.listening-part-two-heading h2').innerText(),/2\. 聞いてみよう/);
       assert.equal(await page.locator('.listening-part-nav a').count(),2);

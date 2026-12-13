@@ -44,6 +44,39 @@ const modules = [
 const sections = modules.slice(0, 5);
 const groupOf = { flashcards: "notes", quiz: "review", history: "review" };
 const secondaryOf = { notes: ["notes", "flashcards"], review: ["review", "quiz", "history"] };
+const submenuLabels = {
+  vocabulary: ["生字卡", "詞表與搜尋", "設定"],
+  notes: ["文法筆記", "記憶卡"],
+  reading: ["課文", "課後練習"],
+  textbook: ["完整會話", "中文翻譯", "重點句子", "更多練習"],
+  review: ["本課練習", "文法測驗", "測驗紀錄"]
+};
+
+async function checkStudyRows(page, module) {
+  const group = groupOf[module] ?? module;
+  const rows = await page.evaluate(() => {
+    const bounds = node => node.getBoundingClientRect();
+    const top = document.querySelector(".book-study-top, .reader-header-row");
+    const primary = document.querySelector(".lesson-quick-sections, .reader-sections");
+    const submenu = document.querySelector(".book-secondary-nav");
+    const items = [...submenu.querySelectorAll(":scope > a, :scope > button, :scope > details > summary")];
+    return {
+      labels: items.map(item => item.textContent.trim()),
+      selected: items.filter(item => item.matches('.active, [aria-pressed="true"]')).length,
+      widths: [...primary.children].map(item => Math.round(bounds(item).width)),
+      aligned: bounds(top).bottom === bounds(primary).top && bounds(primary).bottom === bounds(submenu).top
+        && bounds(items[0]).left === bounds(top).left && items.every(item =>
+          bounds(item).top === bounds(items[0]).top && bounds(item).right <= innerWidth),
+      titleHeight: bounds(document.querySelector("main h1")).height
+    };
+  });
+  assert.deepEqual(rows.labels, submenuLabels[group], page.url());
+  assert.equal(rows.selected, 1, page.url());
+  assert.equal(rows.widths.length, 5);
+  assert(Math.max(...rows.widths) - Math.min(...rows.widths) <= 1);
+  assert(rows.aligned, page.url());
+  if (module !== "reading") assert(rows.titleHeight <= 1, page.url());
+}
 assert.equal(slugs.length, new Set(slugs).size);
 assert(posts.length >= 3);
 for (const post of posts) {
@@ -231,6 +264,7 @@ try {
       await goto(page, navigation.routes[lesson][module]);
       await waitForVisit(page, lesson, module);
       await assertHomeIcon();
+      await checkStudyRows(page, module);
       if (module === "reading") {
         assert.equal(await switcher.count(), 0);
         assert.deepEqual(await links(page.locator(".reader-sections a")), expected);

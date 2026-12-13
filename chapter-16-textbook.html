@@ -20,10 +20,10 @@
     <script src="assets/site-utilities.js?v=2" defer></script>
     <script src="assets/pwa.js?v=5" defer></script>
     <script src="assets/analytics.js" defer></script>
-    <link rel="stylesheet" href="assets/study-design.css?v=2">
+    <link rel="stylesheet" href="assets/study-design.css?v=20261213">
   <link rel="stylesheet" href="assets/reading-audio-dock.css?v=1">
-  <link rel="stylesheet" href="assets/study-media.css?v=1">
-  <script src="assets/listening-study.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/study-media.css?v=20261213">
+  <script src="assets/listening-study.js?v=20261213" defer></script>
 </head>
 <body class="book-listening-page">
   <header class="site-header book-study-header">
@@ -67,6 +67,24 @@
   <nav class="lesson-quick-switcher" aria-label="第 16 課學習導覽">
     <div class="lesson-quick-sections"><a href="chapter-16-vocabulary.html">生字</a><a href="chapter-16-notes.html">文法</a><a href="chapter-16-reading.html">閱讀</a><a href="chapter-16-textbook.html" class="active" aria-current="page">聽力</a><a href="chapter-16-review.html">練習</a></div>
   </nav>
+  <nav class="book-secondary-nav listening-modes" aria-label="聆聽模式">
+    <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="dialogue">完整會話</button>
+    <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="translation">中文翻譯</button>
+    <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="focus">重點句子</button>
+    <details class="listening-more">
+      <summary>更多練習</summary>
+      <div class="listening-more-panel">
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="comprehension" title="課本 2. 聞いてみよう：1）內容理解・2）表現理解">聆聽第二部分</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="activities">課本活動</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="cards">記憶卡</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="choice">句子選擇</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="order">句子重組</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="cloze">會話填寫</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="dictation">精確默寫</button>
+        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="mistakes">錯題重溫</button>
+      </div>
+    </details>
+  </nav>
 </header>
   <main class="study-shell conversation-shell">
     <section class="listening-intro" aria-labelledby="listening-page-title">
@@ -86,25 +104,6 @@
       <audio id="lesson-audio" controls preload="metadata" src="assets/audio/listening/sound202406141718353506.mp3">你的瀏覽器不支援音訊播放。</audio>
       <p class="listening-audio-fallback" role="status" hidden>音訊暫時無法播放。</p>
     </section>
-    <nav class="mode-tabs listening-modes" aria-label="聆聽模式">
-      <div class="listening-group-switch" role="group" aria-label="聆聽區域">
-        <button type="button" data-listening-group-switch="dialogue" aria-controls="listening-dialogue-modes" aria-pressed="true">會話</button><button type="button" data-listening-group-switch="practice" aria-controls="listening-practice-modes" aria-pressed="false">聆聽練習</button>
-      </div>
-      <div id="listening-dialogue-modes" class="listening-mode-group active" data-listening-group="dialogue" role="group" aria-label="會話">
-        <span class="listening-mode-label" aria-hidden="true">會話</span>
-        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="dialogue">完整會話</button>
-        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="translation">中文翻譯</button>
-        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="focus">重點句子</button>
-      </div>
-      <div id="listening-practice-modes" class="listening-mode-group" data-listening-group="practice" role="group" aria-label="聆聽練習">
-        <span class="listening-mode-label" aria-hidden="true">聆聽練習</span>
-        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="comprehension" title="課本 2. 聞いてみよう：1）內容理解・2）表現理解">聆聽第二部分</button>
-        <button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="activities">課本活動</button>
-        <details class="listening-more"><summary>更多練習</summary>
-          <div class="listening-more-panel"><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="cards">記憶卡</button><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="choice">句子選擇</button><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="order">句子重組</button><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="cloze">會話填寫</button><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="dictation">精確默寫</button><button type="button" aria-controls="conversation-stage" aria-pressed="false" data-mode="mistakes">錯題重溫</button></div>
-        </details>
-      </div>
-    </nav>
     <section id="conversation-stage" class="conversation-stage" aria-live="polite"></section>
     <aside class="source-note">
       <div><h2>大家的日語 中級Ⅱ · 第 16 課</h2><p>本頁內容依據 ttrw.jp 提供的第16課「話す・聞く」整理，並參照課本解答冊、會話スクリプト及官方音訊；7題自訂理解練習為應用程式學習輔助，並非課本印刷問題。</p><p class="listening-track-note">音訊 1–11 <span lang="ja"> · 富士大学の教室で</span> · 音訊來自 ttrw.jp，由本站 GitHub Pages 提供播放（需網絡）。</p></div>

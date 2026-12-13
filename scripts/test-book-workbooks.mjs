@@ -62,6 +62,7 @@ try {
       await page.goto(url(lesson, 'vocabulary'));
       const card = page.locator('#vocab-card'), list = page.locator('#book-vocab-list');
       const search = page.locator('#vocab-search'), toggle = page.locator('[data-vocab-list-toggle]');
+      const cards = page.locator('[data-vocab-cards]');
       await card.waitFor();
       assert(await list.isHidden(), 'starts on one card');
       const bounds = await card.boundingBox();
@@ -89,12 +90,20 @@ try {
       await search.fill(lesson === 15 ? '落とす' : '生');
       const query = await search.inputValue();
       if (lesson === 15) await screenshots(page, label, 'vocabulary-list');
-      await toggle.click();
+      await cards.click();
       assert(await page.locator('#vocab-card-back').isVisible());
       assert.equal(await page.locator('#vocab-card-number').textContent(), cardNumber);
       await toggle.click();
       assert.equal(await search.inputValue(), query);
       await toggle.click();
+      assert(await list.isVisible());
+      await page.locator('[data-card-settings]').click();
+      await page.keyboard.press('Escape');
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+      assert.equal(await search.inputValue(), query);
+      await cards.click();
+      assert(await list.isHidden());
+      assert.equal(await cards.getAttribute('aria-pressed'), 'true');
 
       await page.locator('[data-card-settings]').click();
       assert(await page.locator('#book-card-settings').isVisible());

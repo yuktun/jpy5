@@ -19,9 +19,9 @@
     <script src="assets/analytics.js" defer></script>
       <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
     <script src="assets/teacher-supplements.js?v=1" defer></script>
-  <link rel="stylesheet" href="assets/ch13-teacher-additions.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-nov28.css?v=1"><link rel="stylesheet" href="assets/exercise-question-help.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-dec05.css?v=1">  <link rel="stylesheet" href="assets/study-design.css?v=2">
-  <link rel="stylesheet" href="assets/book-workbooks.css?v=1">
-  <script src="assets/book-workbooks.js?v=1" defer></script>
+  <link rel="stylesheet" href="assets/ch13-teacher-additions.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-nov28.css?v=1"><link rel="stylesheet" href="assets/exercise-question-help.css?v=2"><link rel="stylesheet" href="assets/ch15-teacher-dec05.css?v=1">  <link rel="stylesheet" href="assets/study-design.css?v=20261213">
+  <link rel="stylesheet" href="assets/book-workbooks.css?v=20261213">
+  <script src="assets/book-workbooks.js?v=20261213" defer></script>
 </head>
 <body>
   <header class="site-header book-study-header">
@@ -65,9 +65,14 @@
   <nav class="lesson-quick-switcher" aria-label="第 15 課學習導覽">
     <div class="lesson-quick-sections"><a href="chapter-15-vocabulary.html" class="active" aria-current="page">生字</a><a href="chapter-15-notes.html">文法</a><a href="chapter-15-reading.html">閱讀</a><a href="chapter-15-textbook.html">聽力</a><a href="chapter-15-review.html">練習</a></div>
   </nav>
+  <nav class="book-secondary-nav" aria-label="生字工具">
+    <button type="button" data-vocab-cards aria-pressed="true" aria-controls="vocab-card">生字卡</button>
+    <button type="button" data-vocab-list-toggle aria-pressed="false" aria-controls="book-vocab-list">詞表與搜尋</button>
+    <button type="button" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings">設定</button>
+  </nav>
 </header>
   <main class="book-workbook book-vocabulary">
-    <header class="book-workbook-heading"><h1>生字</h1><div class="book-workbook-actions"><button class="book-workbook-button" type="button" data-vocab-list-toggle aria-expanded="false" aria-controls="book-vocab-list">詞表與搜尋</button><button class="book-workbook-button" type="button" data-card-settings aria-haspopup="dialog" aria-controls="book-card-settings">設定</button></div></header>
+    <h1 class="book-sr-only">生字</h1>
 
     <section class="vocab-complete-layout" aria-label="生字學習">
       <div class="vocab-card-column">

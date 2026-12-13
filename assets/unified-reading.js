@@ -76,8 +76,7 @@ window.JPY5UnifiedReading = (() => {
     paper.querySelector(".reading-badge")?.remove();
     const heading = document.createElement("header");
     heading.className = "reader-article-heading";
-    heading.innerHTML = `<p class="reader-lesson-caption">第 5 學年 · 中級Ⅱ · 第 ${lesson} 課</p>
-      <h1 lang="ja" tabindex="-1"></h1>
+    heading.innerHTML = `<h1 lang="ja" tabindex="-1"></h1>
       <div class="reader-aids" role="group" aria-label="閱讀輔助">
         <button type="button" id="furigana-toggle" data-reader-furigana aria-pressed="true">假名</button>
         <button type="button" data-reader-translation data-reading-mode="translation" aria-pressed="false">全文翻譯</button>
@@ -194,7 +193,7 @@ window.JPY5UnifiedReading = (() => {
       } else {
         const header = document.querySelector(".reader-header");
         const headerBottom = header.getBoundingClientRect().bottom + window.scrollY;
-        window.scrollTo({ top: Math.min(window.scrollY, headerBottom + 10), behavior: "instant" });
+        window.scrollTo({ top: Math.min(window.scrollY, headerBottom), behavior: "instant" });
       }
     }
 
@@ -453,7 +452,15 @@ window.JPY5UnifiedReading = (() => {
         };
       });
       document.querySelectorAll("[data-reader-view]").forEach(button => {
-        button.onclick = () => setView(button.dataset.readerView);
+        button.onclick = () => {
+          const view = button.dataset.readerView;
+          setView(view);
+          if (isSplit.matches) {
+            const target = view === "original" ? stage.querySelector("h1") : document.getElementById("reader-practice");
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: "nearest" });
+          }
+        };
       });
 
       renderPractice();

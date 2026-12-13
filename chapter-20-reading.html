@@ -23,10 +23,10 @@
     <script src="assets/analytics.js" defer></script>
       <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
 
-  <script src="assets/unified-reading.js?v=20261212book" defer></script>
-  <link rel="stylesheet" href="assets/unified-reading.css?v=20261212focus">
-  <link rel="stylesheet" href="assets/study-design.css?v=2">
-  <link rel="stylesheet" href="assets/study-media.css?v=1">
+  <script src="assets/unified-reading.js?v=20261213" defer></script>
+  <link rel="stylesheet" href="assets/unified-reading.css?v=20261213">
+  <link rel="stylesheet" href="assets/study-design.css?v=20261213">
+  <link rel="stylesheet" href="assets/study-media.css?v=20261213">
   <link rel="stylesheet" href="assets/reading-grammar.css?v=3">
   <script src="assets/ch20-reading-grammar-data.js?v=1" defer></script>
   <script src="assets/reading-grammar.js?v=3" defer></script>
@@ -71,7 +71,7 @@
     </nav>
   </header>
   <main class="reading-shell reader-shell">
-    <div class="reader-mobile-tabs" role="group" aria-label="閱讀工作區">
+    <div class="book-secondary-nav reader-mobile-tabs" role="group" aria-label="閱讀工作區">
       <button type="button" data-reader-view="original" data-reading-mode="original" aria-controls="reading-stage" aria-pressed="true">課文</button>
       <button type="button" data-reader-view="practice" aria-controls="reader-practice" aria-pressed="false">課後練習</button>
     </div>
@@ -79,7 +79,7 @@
       <section id="reading-stage" class="reading-stage" aria-label="原文"></section>
       <aside class="reader-companion" aria-label="課後練習">
         <div class="reader-companion-inner">
-          <section id="reader-practice" aria-label="課後練習">
+          <section id="reader-practice" tabindex="-1" aria-label="課後練習">
             <div class="reader-practice-nav">
               <button type="button" data-reading-mode="quiz" aria-pressed="true">閱讀問題</button>
               <button type="button" data-reading-mode="mistakes" aria-pressed="false">錯題重溫</button>

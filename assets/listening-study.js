@@ -168,10 +168,7 @@
       const buttons = [...modes.querySelectorAll("[data-mode]")];
       const more = modes.querySelector(".listening-more");
       const summary = more.querySelector("summary");
-      const switches = [...modes.querySelectorAll("[data-listening-group-switch]")];
-      const groups = [...modes.querySelectorAll("[data-listening-group]")];
       const settings = document.querySelector(".listening-settings");
-      const recentModes = new Map();
       const knownModes = new Set(buttons.map(button => button.dataset.mode));
       const aliases = new Map([["prompts", "comprehension"], ["expressions", "comprehension"]]);
       const normalize = mode => aliases.get(mode) || mode;
@@ -200,17 +197,6 @@
         settings.open = false;
         settings.querySelector("summary").focus({preventScroll: true});
       });
-      for (const toggle of switches) {
-        toggle.addEventListener("click", () => {
-          const key = toggle.dataset.listeningGroupSwitch;
-          const group = groups.find(group => group.dataset.listeningGroup === key);
-          if (!group.classList.contains("active")) {
-            const previous = recentModes.get(key);
-            const target = buttons.find(button => button.dataset.mode === previous) || group.querySelector("[data-mode]");
-            target.click();
-          }
-        });
-      }
 
       return {
         player: prepareDock(audio),
@@ -221,18 +207,12 @@
         },
         rendered(mode, translations) {
           stage.dataset.listeningMode = mode;
-          const activeButton = buttons.find(button => button.dataset.mode === mode);
-          const activeGroup = activeButton.closest("[data-listening-group]");
-          const key = activeGroup.dataset.listeningGroup;
-          recentModes.set(key, mode);
-          for (const group of groups) group.classList.toggle("active", group === activeGroup);
-          for (const toggle of switches) toggle.setAttribute("aria-pressed", String(toggle.dataset.listeningGroupSwitch === key));
           for (const button of buttons) {
             const active = button.dataset.mode === mode;
             button.classList.toggle("active", active);
             button.setAttribute("aria-pressed", String(active));
           }
-          const extra = more.querySelector(".active");
+          const extra = more.querySelector("[data-mode].active");
           summary.classList.toggle("active", Boolean(extra));
           summary.setAttribute("aria-label", extra ? `更多練習，目前為${extra.textContent}` : "更多練習");
           if (mode === "dialogue") decorateDialogue(stage, translations);
