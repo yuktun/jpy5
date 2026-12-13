@@ -178,7 +178,7 @@
   }
 
   window.JPY5ListeningStudy = {
-    attach(audio, stage) {
+    attach(audio, stage, showFocusDetail) {
       const modes = document.querySelector(".listening-modes");
       const buttons = [...modes.querySelectorAll("[data-mode]")];
       const more = modes.querySelector(".listening-more");
@@ -190,6 +190,7 @@
       const aids = document.querySelector(".listening-aids");
       const kana = aids.querySelector("#furigana-toggle");
       const full = aids.querySelector("[data-listening-translation]");
+      const grammar = window.JPY5ListeningGrammar?.(stage, showFocusDetail);
       let translated = false;
       let hideFocus = false;
       const expanded = new Map();
@@ -229,18 +230,34 @@
           const focus = heading.querySelector("#toggle-focus");
           if (focus) {
             aids.append(focus);
-            focus.addEventListener("click", () => {
-              hideFocus = focus.getAttribute("aria-pressed") === "false";
-              full.disabled = hideFocus;
+            const answers = [...stage.querySelectorAll("[data-focus-line]")].map(button => {
+              button.onclick = () => showFocusDetail(button.dataset.focusLine);
+              return { button, words: [...button.childNodes] };
             });
-            if (hideFocus) focus.click();
+            focus.addEventListener("click", () => {
+              grammar?.restore();
+              hideFocus = focus.getAttribute("aria-pressed") === "true";
+              focus.setAttribute("aria-pressed", String(!hideFocus));
+              focus.classList.toggle("active", hideFocus);
+              for (const { button, words } of answers) {
+                button.disabled = hideFocus;
+                button.setAttribute("aria-label", hideFocus ? "底線句已隱藏" : "查看底線句解釋");
+                if (hideFocus) button.textContent = "＿＿＿＿＿＿＿＿";
+                else button.replaceChildren(...words);
+              }
+              full.disabled = hideFocus;
+              grammar?.paint();
+            });
           }
+          if (grammar) aids.append(grammar.toggle);
           const shadow = heading.querySelector("[data-shadow-start]");
           if (shadow) {
             aids.append(shadow);
             heading.querySelector(".heading-actions")?.remove();
           }
           heading.append(aids);
+          if (hideFocus && focus) focus.click();
+          else grammar?.paint();
         } else if (mode === "activities") {
           stage.querySelector(".listening-activity-body").prepend(aids);
         } else if (heading) {
@@ -281,6 +298,8 @@
           return knownModes.has(mode) ? mode : "dialogue";
         },
         rendered(mode, translations, furigana) {
+          if (mode === "dialogue") grammar?.restore();
+          else grammar?.reset();
           const previous = stage.dataset.listeningMode;
           if (previous && previous !== mode) {
             expanded.clear();

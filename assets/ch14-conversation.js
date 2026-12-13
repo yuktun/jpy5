@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const teacher = window.JPY5_L14_TEACHER;
   const stage = document.querySelector("#conversation-stage");
   const audio = document.querySelector("#lesson-audio");
-  const study = JPY5ListeningStudy.attach(audio, stage);
+  const study = JPY5ListeningStudy.attach(audio, stage, showFocusDetail);
   const segmentPlayer = study.player;
   const fresh = () => ({mode:"dialogue", card:0, flipped:false, furigana:true, attempts:0, marks:{}, mistakes:{}, stars:{}, comprehensionAnswers:{}, comprehensionMistakes:{}, drafts:{}});
   let state = {...fresh(), ...JPY5.read("conversation", {})};
@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const answerSegments = x => segments(x).filter(part => part.type === "answer");
   const dialogueTarget = x => segments(x).map(part => part.type === "fixed"
     ? `<span class="focus-fixed">${ruby(part.text)}</span>`
-    : `<button class="focus-line" data-focus-line="${x.id}" data-answer-text="${esc(part.text)}" type="button" aria-haspopup="dialog" aria-label="查看底線句解釋">${ruby(part.text)}</button>`).join("");
+    : `<button class="focus-line" data-focus-line="${x.id}" type="button" aria-haspopup="dialog" aria-label="查看底線句解釋">${ruby(part.text)}</button>`).join("");
   const save = () => { JPY5.write("conversation", state); updateSummary(); };
   function updateSummary() {
     document.querySelector("#mastered-count").textContent = Object.values(state.marks).filter(x => x === "correct").length;
@@ -74,13 +74,6 @@ document.addEventListener("DOMContentLoaded", () => {
       const focus = id ? dialogueTarget(item(id)) : "";
       return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}${teacher?.dialogue(completeDialogueText(row),state.furigana)||""}</article>`;
     }).join("")}</div>`;
-    let hidden = false;
-    stage.querySelector("#toggle-focus").onclick = e => {
-      hidden = !hidden;
-      stage.querySelectorAll(".focus-line").forEach(x => { x.innerHTML = hidden ? "＿＿＿＿＿＿＿＿" : ruby(x.dataset.answerText); x.disabled=hidden; });
-      e.currentTarget.setAttribute("aria-pressed", String(!hidden));
-      e.currentTarget.classList.toggle("active", hidden);
-    };
   }
   const completeDialogueText = row => {
     const [,before,id,after] = row, target = id ? item(id) : null;
@@ -203,7 +196,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const renderers = {dialogue:renderDialogue,supplement:renderSupplement,activities:renderActivities,focus:renderFocus,cards:renderCards,choice:renderChoice,order:renderOrder,cloze:renderCloze,dictation:renderDictation,mistakes:renderMistakes};
     (renderers[state.mode] || renderDialogue)();
     study.rendered(state.mode, data.translation, state.furigana);
-    stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));
     stage.querySelectorAll("[data-listen]").forEach(b => b.onclick = () => play(b.dataset.listen));
     stage.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id=b.dataset.star; state.stars[id] = !state.stars[id]; save(); render(); });
     stage.querySelectorAll("[data-card-nav]").forEach(b => b.onclick = () => { state.card=(state.card+(b.dataset.cardNav==="next"?1:data.items.length-1))%data.items.length; state.flipped=false; save(); render(); });

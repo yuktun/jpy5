@@ -177,6 +177,7 @@ html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-s
 .book-listening-page .stage-heading h2 .reading-grammar-hit {
   display: inline-block;
   max-width: 100%;
+  text-wrap: balance;
 }
 
 .listening-grammar-heading {

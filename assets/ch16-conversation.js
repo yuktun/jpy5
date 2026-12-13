@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const data = window.JPY5_CONVERSATION;
   const stage = document.querySelector("#conversation-stage");
   const audio = document.querySelector("#lesson-audio");
-  const study = JPY5ListeningStudy.attach(audio, stage);
+  const study = JPY5ListeningStudy.attach(audio, stage, showFocusDetail);
   const segmentPlayer = study.player;
   const fresh = () => ({itemSetVersion:2, mode:"dialogue", card:0, flipped:false, furigana:true, attempts:0, marks:{}, mistakes:{}, stars:{}, comprehensionAnswers:{}, comprehensionMistakes:{}, drafts:{}});
   const rawState=JPY5.read("conversation", {});
@@ -69,16 +69,9 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderDialogue() {
     stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">完整會話</p><h2>${ruby(data.title)}</h2></div><button id="toggle-focus" type="button" aria-pressed="true">底線句</button></div><div class="dialogue-list">${data.dialogue.map(row => {
       const [speaker,before,id,after] = row;
-      const focus = id ? `<button class="focus-line" data-focus-line="${id}" data-answer-text="${esc(item(id).jp)}" type="button" aria-haspopup="dialog">${ruby(item(id).jp)}</button>` : "";
+      const focus = id ? `<button class="focus-line" data-focus-line="${id}" type="button" aria-haspopup="dialog">${ruby(item(id).jp)}</button>` : "";
       return `<article class="dialogue-row"><b>${ruby(speaker)}</b><p>${ruby(before)}${focus}${ruby(after || "")}</p>${id ? listenButton(id,"播放這句") : ""}</article>`;
     }).join("")}</div>`;
-    let hidden = false;
-    stage.querySelector("#toggle-focus").onclick = e => {
-      hidden = !hidden;
-      stage.querySelectorAll(".focus-line").forEach(x => { x.innerHTML = hidden ? "＿＿＿＿＿＿＿＿" : ruby(x.dataset.answerText); x.disabled=hidden; });
-      e.currentTarget.setAttribute("aria-pressed", String(!hidden));
-      e.currentTarget.classList.toggle("active", hidden);
-    };
   }
   function renderFocus() {
     stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">重點句子</p><h2>十個聆聽目標</h2></div><span>已按官方 MP3 核實句段</span></div><div class="focus-grid">${data.items.map(x => `<article class="focus-card"><div class="focus-number">${String(x.id).padStart(2,"0")}</div><button class="star-button ${state.stars[x.id]?'active':''}" data-star="${x.id}" aria-label="收藏句子">${state.stars[x.id]?'★':'☆'}</button><h3>${ruby(x.jp)}</h3><p class="focus-meaning">${esc(x.zh)}</p><p>${esc(x.use)}</p>${listenButton(x.id)}</article>`).join("")}</div>`;
@@ -183,7 +176,6 @@ document.addEventListener("DOMContentLoaded", () => {
     (renderers[state.mode] || renderDialogue)();
     study.rendered(state.mode, data.translation, state.furigana);
     stage.querySelectorAll('.focus-card h3,.conversation-options button,.sentence-build button,.word-bank button,.card-answer-label + strong,.mistake-list h3').forEach(node=>node.innerHTML=ruby(node.textContent));
-    stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));
     stage.querySelectorAll("[data-listen]").forEach(b => b.onclick = () => play(b.dataset.listen));
     stage.querySelectorAll("[data-star]").forEach(b => b.onclick = () => { const id=b.dataset.star; state.stars[id] = !state.stars[id]; save(); render(); });
     stage.querySelectorAll("[data-card-nav]").forEach(b => b.onclick = () => { state.card=(state.card+(b.dataset.cardNav==="next"?1:data.items.length-1))%data.items.length; state.flipped=false; save(); render(); });

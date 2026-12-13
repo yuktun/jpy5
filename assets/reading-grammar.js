@@ -47,7 +47,7 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     return { text, parts };
   }
 
-  function annotate(scope, entries, prepareHit) {
+  function annotate(scope, entries, prepareHit, boundaries = []) {
     if (!entries?.length || scope.querySelector("[data-grammar-hit]")) return;
     const index = indexBaseText(scope);
     if (!index) return;
@@ -70,7 +70,8 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
     }
     if (!ranges.length) return;
 
-    const cuts = [...new Set([0, text.length, ...ranges.flatMap(({ start, end }) => [start, end])])];
+    // Listening can also split a phrase at the original textbook answer edges.
+    const cuts = [...new Set([0, text.length, ...boundaries, ...ranges.flatMap(({ start, end }) => [start, end])])];
     cuts.sort((a, b) => a - b);
     const fragment = document.createDocumentFragment();
     let partIndex = 0;
@@ -80,7 +81,7 @@ window.JPY5GrammarAnnotations = function (stage, data, { supplement = "本文補
       const matches = ranges.filter(range => range.start <= start && end <= range.end).map(range => range.entry);
       const tappedText = text.slice(start, end);
       let parent = fragment;
-      if (matches.length && /[\p{L}\p{N}]/u.test(tappedText)) {
+      if (matches.length && (/[\p{L}\p{N}]/u.test(tappedText) || /^…{2,}$/.test(text))) {
         parent = element("span", "reading-grammar-hit");
         parent.dataset.grammarHit = [...new Set(matches.map(match => match.key))].join(" ");
         parent.setAttribute("role", "button");
