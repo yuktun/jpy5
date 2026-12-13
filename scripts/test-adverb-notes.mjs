@@ -36,22 +36,10 @@ try {
       const shell=page.locator('#teacher-adverbs');
       assert.equal(await shell.count(),1);
       assert(await shell.isHidden());
-      if(Number(n)===14)assert.equal(await shell.evaluate(node=>node.open),false);
       await page.locator('.adverb-jump').click();
       await shell.waitFor({state:'visible'});
       if(Number(n)===14){
-        assert.equal(await shell.evaluate(node=>node.tagName),'DETAILS');
-        assert.equal(await shell.evaluate(node=>node.open),true,'Direct supplement link opens the disclosure');
         assert.equal(await shell.locator('[data-teacher-login],[data-teacher-content]').count(),0);
-        const summary=shell.locator(':scope > summary');
-        await summary.focus();await page.keyboard.press('Enter');
-        assert.equal(await shell.evaluate(node=>node.open),false);
-        await page.keyboard.press('Space');
-        assert.equal(await shell.evaluate(node=>node.open),true);
-        if(width===390)await summary.tap();else await summary.click();
-        assert.equal(await shell.evaluate(node=>node.open),false);
-        if(width===390)await summary.tap();else await summary.click();
-        assert.equal(await shell.evaluate(node=>node.open),true);
         assert.equal(await page.locator('.vocab-summary strong').first().textContent(),'227');
         assert.equal(await page.locator('script[src*="teacher-access"]').count(),0);
         assert.match(await shell.locator('.adverb-help').first().textContent(),/すぐに/);
@@ -65,8 +53,10 @@ try {
       assert.equal(await shell.locator('.teacher-question-list>li').count(),questions);
       assert.equal(await shell.locator('.teacher-answer li').count(),questions);
       assert.equal(await shell.locator('.teacher-answer:not([hidden])').count(),0);
-      assert.equal(await shell.locator('.adverb-lesson-nav a').count(),8);
-      assert.equal(await shell.locator('.adverb-lesson-nav [aria-current]').getAttribute('href'),`chapter-${n}-vocabulary.html#teacher-adverbs`);
+      assert.equal(await shell.locator('.adverb-lesson-nav, h2, :scope > summary').count(),0);
+      assert(await shell.locator(':scope > .teacher-adverb-grid:first-child').isVisible());
+      assert(await shell.locator('.teacher-practice + .adverb-references:last-child .teacher-source-note').isVisible());
+      assert.equal(await page.locator('[data-lesson-target][href$="#teacher-adverbs"]').count(),8);
       const ids=await page.locator('[id]').evaluateAll(nodes=>nodes.map(x=>x.id));
       assert.equal(new Set(ids).size,ids.length,`Lesson ${n}: duplicate IDs`);
       await page.evaluate(n=>localStorage.setItem(`jpy5.chapter${n}.adverbTestSentinel`,'keep'),n);
@@ -103,7 +93,8 @@ try {
   await page.locator('#vocab-card').click();
   assert.equal(await page.locator('#vocab-card-back').isVisible(),true,'Existing vocabulary flip broke');
   await page.goto(`${base}/chapter-20-vocabulary.html#teacher-adverbs`);
-  await page.locator('.adverb-lesson-nav a').first().click();
+  await page.locator('.book-lesson-picker summary').click();
+  await page.locator('[data-lesson-target="13"]').click();
   assert.match(page.url(),/chapter-13-vocabulary.html#teacher-adverbs$/);
   await page.waitForFunction(()=>{const y=document.querySelector('#teacher-adverbs')?.getBoundingClientRect().y;return y>=0&&y<250;});
   const position=await page.locator('#teacher-adverbs').boundingBox();

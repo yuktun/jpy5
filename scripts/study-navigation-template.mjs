@@ -21,11 +21,23 @@ export function buildHomeLink(layout) {
   return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>`;
 }
 
+export function readingNav(lesson) {
+  const activity = lesson >= 19 ? "source" : "questions";
+  return `<nav class="book-secondary-nav reader-mobile-tabs" aria-label="閱讀工作區">
+      <button type="button" data-reader-view="original" data-reading-mode="original" aria-controls="reading-stage" aria-pressed="true">課文</button>
+      <button type="button" data-reader-view="practice" data-reading-mode="${activity}" aria-controls="reader-practice" aria-pressed="false">課本活動</button>
+      <details class="reader-more">
+        <summary data-reader-more>更多練習</summary>
+        <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
+      </details>
+    </nav>`;
+}
+
 function listeningNav(lesson) {
-  const dialogue = [["dialogue", "完整會話"], ["focus", "重點句子"]];
+  const dialogue = [["dialogue", "完整會話"], ["activities", "課本活動"]];
   const exercises = [
     ["comprehension", "聆聽第二部分", "課本 2. 聞いてみよう：1）內容理解・2）表現理解"],
-    ["activities", "課本活動"],
+    ["focus", "重點句子"],
     ...(lesson >= 17
       ? [["blanks", "3. もう一度聞こう"], ["guide", "聆聽指南"]]
       : [["cards", "記憶卡"], ["choice", "句子選擇"], ["order", "句子重組"],

@@ -55,15 +55,22 @@ const page = await context.newPage();
 try {
   await page.goto(`${base}chapter-13-vocabulary.html`);
   await page.waitForFunction(() => navigator.serviceWorker.controller && document.querySelector('.pwa-status')?.dataset.state === 'online');
-  await page.locator('.pwa-status').click();
+  async function openOffline() {
+    if (!await page.locator('.pwa-status').isVisible()) await page.locator('.site-utilities > summary').click();
+    await page.locator('.pwa-status').click();
+  }
+  await openOffline();
   await page.locator('[data-offline-download]').click();
   await page.waitForFunction(() => document.querySelector('.pwa-status')?.dataset.state === 'ready', null, {timeout:90000});
   await page.locator('[data-offline-close]').click();
   const previousExercise = await page.evaluate(exerciseMarkup, oldFiles.get("chapter-13-vocabulary.html").toString());
   assert.equal(await page.evaluate(currentExercise), previousExercise, "Initial page must match the previous published revision.");
   await page.goto(`${base}chapter-14-vocabulary.html`);
-  assert.equal(await page.locator('[data-teacher-content]').textContent(),'');
-  assert.equal(await page.locator('.teacher-adverb-card').count(),0);
+  const previous14 = oldFiles.get("chapter-14-vocabulary.html").toString();
+  const oldCards = (previous14.match(/class="teacher-adverb-card"/g) || []).length;
+  if (!oldCards) assert.equal(await page.locator('[data-teacher-content]').textContent(),'');
+  assert.equal(await page.locator('.teacher-adverb-card').count(),oldCards);
+  const installed = await page.evaluate(currentExercise);
   await page.evaluate(() => {
     localStorage.setItem("jpy5.chapter14.teacherUpdateSentinel", JSON.stringify({ attempts: 3, starred: ["keep"] }));
     localStorage.setItem("jpy5.chapter20.teacherUpdateSentinel", "retained");
@@ -72,11 +79,13 @@ try {
   await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
   await page.waitForFunction(() => document.querySelector('[data-offline-download]')?.hidden === false, null, {timeout:60000});
   // A detected version never replaces the installed package without consent.
-  assert.equal(await page.locator('.teacher-adverb-card').count(),0);
-  await page.locator(".pwa-status").click();
+  assert.equal(await page.evaluate(currentExercise), installed);
+  await openOffline();
   await page.locator("[data-offline-download]").click();
   await page.waitForFunction(() => document.querySelector(".pwa-status")?.dataset.state === "ready", null, { timeout: 60000 });
   await page.locator("[data-offline-close]").click();
+  const utilities = page.locator(".site-utilities[open] > summary");
+  if (await utilities.count()) await utilities.click();
   await page.locator('.adverb-jump').click();
   await page.locator("#teacher-adverbs").waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem("jpy5.chapter14.teacherUpdateSentinel")), '{"attempts":3,"starred":["keep"]}');
@@ -85,21 +94,18 @@ try {
   for (let lesson = 13; lesson <= 20; lesson++) {
     await page.goto(`${base}chapter-${lesson}-vocabulary.html`);
     assert(await page.locator('#teacher-adverbs').isHidden());
-    if (lesson===14) assert.equal(await page.locator('#teacher-adverbs').evaluate(node=>node.open),false);
     await page.locator('.adverb-jump').click();
     await page.locator('#teacher-adverbs').waitFor();
     if(lesson===14){
-      assert.equal(await page.locator('#teacher-adverbs').evaluate(node=>node.open),true);
+      assert(await page.locator('#teacher-adverbs > .teacher-adverb-grid:first-child').isVisible());
       assert.equal(await page.locator('[data-teacher-content],[data-teacher-login]').count(),0);
       assert.equal(await page.locator('.teacher-adverb-card').count(),4);
       assert.equal(await page.locator('.adverb-ja').count(),8);
       assert.equal(await page.locator('.teacher-question-list > li').count(),7);
     }
-    assert.equal(await page.locator("#teacher-adverbs .adverb-lesson-nav a").count(), 8, `Lesson ${lesson} missing from updated offline cache`);
+    assert.equal(await page.locator("[data-lesson-target][href$='#teacher-adverbs']").count(), 8, `Lesson ${lesson} missing from updated offline cache`);
     const expected = await page.evaluate(exerciseMarkup, await readFile(resolve(root, `chapter-${lesson}-vocabulary.html`), "utf8"));
-    if(lesson===14)await page.locator('#teacher-adverbs > summary').click();
     assert.equal(await page.evaluate(currentExercise), expected, `Lesson ${lesson}: offline content must match the corrected release`);
-    if(lesson===14)await page.locator('#teacher-adverbs > summary').click();
     assert.equal(await page.locator('#teacher-adverbs .exercise-question-guidance').count(),
       await page.locator('#teacher-adverbs .teacher-question-list > li').count(), `Lesson ${lesson}: Chinese guidance loads offline`);
     const first = page.locator("#teacher-adverbs [data-answer-toggle]").first();
@@ -110,7 +116,7 @@ try {
   }
   const cold=await context.newPage();
   await cold.goto(`${base}chapter-14-vocabulary.html`);
-  assert.equal(await cold.locator('#teacher-adverbs').evaluate(node=>node.open),false);
+  assert.equal(await cold.locator('#teacher-adverbs').isHidden(),true);
   await cold.locator('.adverb-jump').click();
   await cold.locator('#teacher-adverbs [data-answer-toggle]').first().click();
   assert.equal(await cold.locator('#adverb-answer-1').isVisible(),true);

@@ -126,7 +126,7 @@ try {
         await page.goto(url(lesson, 'vocabulary', hash));
         await page.locator(hash).waitFor({ state: 'visible' });
         assert(await page.locator(hash).evaluate(node => node.getBoundingClientRect().top < innerHeight));
-        if (hash === '#teacher-adverbs' && lesson === 14) assert.equal(await page.locator(hash).getAttribute('open'), '');
+        if (hash === '#teacher-adverbs') assert(await page.locator('#teacher-adverbs > .teacher-adverb-grid:first-child').isVisible());
         await sameWidth(page, `lesson ${lesson}, ${hash}, ${label}`);
       }
 
@@ -144,6 +144,7 @@ try {
         await link.click();
         await page.waitForURL(`**/*${hash}`);
         assert(await page.locator(hash).evaluate(node => node === document.activeElement));
+        assert.equal(await page.locator(".book-notes-index").evaluate(el => Math.round(el.getBoundingClientRect().top)), 20);
         await page.locator(`.book-notes-index-link[href="${hash}"][aria-current="location"]`).waitFor();
       }
 

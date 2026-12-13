@@ -9,9 +9,9 @@ window.JPY5UnifiedReading = (() => {
     "ロボットコンテスト―ものづくりは人づくり―",
     "尺八で日本文化を理解"
   ];
-  const legacyModeLabels = {
-    source: "課本活動",
-    questions: "課本活動",
+  const extraModes = {
+    quiz: "課後練習",
+    mistakes: "錯題重溫",
     practice: "App 閱讀練習",
     find: "原文找答案",
     vocab: "單字練習",
@@ -160,6 +160,10 @@ window.JPY5UnifiedReading = (() => {
     const practice = document.querySelector("#reading-practice-stage");
     const lesson = Number(location.pathname.match(/chapter-(\d+)-reading\.html$/)?.[1]);
     const isSplit = window.matchMedia("(min-width: 960px)");
+    const tabs = document.querySelector(".reader-mobile-tabs");
+    const activity = tabs.querySelector('[data-reader-view="practice"]');
+    const activityMode = activity.dataset.readingMode;
+    const more = tabs.querySelector("[data-reader-more]");
     let practiceMode;
     let originalScroll = 0;
     let queue = data.questions.map((question, index) => index).filter(index => state.answered[data.questions[index].id] === undefined);
@@ -181,12 +185,57 @@ window.JPY5UnifiedReading = (() => {
       target.focus({ preventScroll: true });
     }
 
+    // Snapshot the plain Japanese paragraphs before audio and grammar add interactive markup.
+    function createPreview() {
+      const dialog = document.createElement("dialog");
+      dialog.className = "reader-preview";
+      dialog.setAttribute("aria-labelledby", "reader-preview-title");
+      dialog.innerHTML = `<form method="dialog">
+        <h2 id="reader-preview-title">原文</h2>
+        <button type="submit" autofocus aria-label="關閉原文">✕</button>
+      </form><div class="reader-preview-text" lang="ja" tabindex="0"></div>`;
+      const text = dialog.querySelector(".reader-preview-text");
+      for (const section of stage.querySelectorAll("[data-reading-paragraph]")) {
+        const paragraph = section.querySelector(".translation-original").cloneNode(true);
+        paragraph.dataset.previewParagraph = section.dataset.readingParagraph;
+        paragraph.prepend(section.querySelector(".reader-paragraph-number").cloneNode(true), " ");
+        text.append(paragraph);
+      }
+      dialog.addEventListener("click", event => {
+        if (event.target !== dialog) return;
+        const box = dialog.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right ||
+            event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+      });
+      dialog.addEventListener("close", () => {
+        dialog.remove();
+        practice.querySelector("[data-reader-jump]")?.focus({ preventScroll: true });
+      });
+      return id => {
+        body.append(dialog);
+        dialog.showModal();
+        const target = text.querySelector(`[data-preview-paragraph="${id}"]`);
+        text.scrollTop = target ? target.offsetTop - 16 : 0;
+      };
+    }
+
+    let openPreview;
+    function syncTabs() {
+      const original = body.dataset.readerViewState === "original";
+      press(tabs.querySelector('[data-reader-view="original"]'), original);
+      press(activity, !original && state.mode === activityMode);
+      more.classList.toggle("active", !original && state.mode !== activityMode);
+      tabs.querySelectorAll(".reader-more-menu button").forEach(button =>
+        press(button, !original && button.dataset.readingMode === state.mode));
+      const selected = tabs.querySelector('.reader-more-menu [aria-pressed="true"]');
+      more.setAttribute("aria-label", selected ? `更多練習，目前為${selected.textContent}` : "更多練習");
+    }
+
     function setView(view, { restoreOriginal = true } = {}) {
       const previous = body.dataset.readerViewState;
       if (!isSplit.matches && previous === "original" && view !== "original") originalScroll = window.scrollY;
       body.dataset.readerViewState = view;
-      document.querySelectorAll("[data-reader-view]").forEach(button =>
-        press(button, button.dataset.readerView === view));
+      syncTabs();
       if (isSplit.matches || previous === view) return;
       if (view === "original") {
         if (restoreOriginal) window.scrollTo({ top: originalScroll, behavior: "instant" });
@@ -212,7 +261,7 @@ window.JPY5UnifiedReading = (() => {
       const correct = chosen === question.answer;
       return `<section class="reader-quiz" data-reader-quiz aria-labelledby="reader-quiz-heading">
         <div class="reader-quiz-header"><h2 id="reader-quiz-heading" tabindex="-1">閱讀問題</h2>
-          <button type="button" data-reader-jump="${question.paragraph}">查看原文</button></div>
+          <button type="button" aria-haspopup="dialog" data-reader-jump="${question.paragraph}">查看原文</button></div>
         <p class="reader-quiz-count">第 ${index + 1} 題，共 ${data.questions.length} 題</p>
         <form data-reader-quiz-form>
           <fieldset${submitted ? " disabled" : ""}>
@@ -245,7 +294,7 @@ window.JPY5UnifiedReading = (() => {
         practice.querySelector("legend")?.focus();
       });
       if (!question) return;
-      practice.querySelector("[data-reader-jump]").onclick = () => showOriginal(question.paragraph);
+      practice.querySelector("[data-reader-jump]").onclick = () => openPreview(question.paragraph);
       const form = practice.querySelector("[data-reader-quiz-form]");
       form.addEventListener("change", event => { chosen = Number(event.target.value); });
       form.onsubmit = event => {
@@ -279,10 +328,7 @@ window.JPY5UnifiedReading = (() => {
 
     function renderPractice() {
       const mode = state.mode;
-      document.querySelectorAll(".reader-practice-nav [data-reading-mode]").forEach(button =>
-        press(button, button.dataset.readingMode === mode));
-      const more = document.querySelector("[data-reader-more]");
-      more.classList.toggle("is-active", Object.hasOwn(legacyModeLabels, mode));
+      syncTabs();
       practice.innerHTML = withRuby(mode === "quiz" ? quizContent : renderers[mode]);
       practiceMode = mode;
       if (mode === "quiz") bindQuiz();
@@ -290,7 +336,10 @@ window.JPY5UnifiedReading = (() => {
     }
 
     function changeMode(mode) {
-      if (mode !== practiceMode) setMode(mode);
+      if (mode !== practiceMode) {
+        setMode(mode);
+        practice.scrollTop = 0;
+      }
       setView("practice");
     }
 
@@ -427,21 +476,23 @@ window.JPY5UnifiedReading = (() => {
       if (!route && ["teacher-writing", "teacher-main-idea"].includes(hash)) route = "questions";
       if (!route && hash === "teacher-culture") route = "teacher";
       const explicitPractice = route === "quiz" || Object.hasOwn(renderers, route);
-      state.mode = explicitPractice ? route : "quiz";
+      state.mode = explicitPractice ? route : activityMode;
 
       stage.innerHTML = withRuby(original);
+      openPreview = createPreview();
       bindPassage(route, hash);
       bindHeader();
       const menu = document.querySelector("[data-reader-more-menu]");
-      menu.replaceChildren(...Object.entries(legacyModeLabels).filter(([mode]) => Object.hasOwn(renderers, mode)).map(([mode, label]) => {
+      menu.replaceChildren(...Object.entries(extraModes).filter(([mode]) => mode === "quiz" || Object.hasOwn(renderers, mode)).map(([mode, label]) => {
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.readingMode = mode;
-        if (lesson === 18 && mode === "questions") button.dataset.mode = "source";
+        button.setAttribute("aria-controls", "reader-practice");
         button.textContent = label;
         return button;
       }));
-      document.querySelectorAll(".reader-practice-nav [data-reading-mode]").forEach(button => {
+      if (lesson === 18) activity.dataset.mode = "source";
+      menu.querySelectorAll("button").forEach(button => {
         button.onclick = () => {
           const more = button.closest("details");
           if (more) {
@@ -454,7 +505,8 @@ window.JPY5UnifiedReading = (() => {
       document.querySelectorAll("[data-reader-view]").forEach(button => {
         button.onclick = () => {
           const view = button.dataset.readerView;
-          setView(view);
+          if (view === "practice") changeMode(activityMode);
+          else setView(view);
           if (isSplit.matches) {
             const target = view === "original" ? stage.querySelector("h1") : document.getElementById("reader-practice");
             target.focus({ preventScroll: true });

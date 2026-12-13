@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { chromium } from 'playwright';
-import { openReadingTools, showReadingWorkspace } from './reading-reader-test-helpers.mjs';
+import { chooseReadingActivity, openReadingTools, showReadingWorkspace } from './reading-reader-test-helpers.mjs';
 
 const root = process.cwd();
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
@@ -147,6 +147,7 @@ try {
     assert.equal(await paragraph.getAttribute('aria-pressed'), 'true');
     assert.equal(await clip.evaluate(audio => audio.paused), false);
   }
+  await chooseReadingActivity(page, "quiz");
   const quiz = page.locator('[data-reader-quiz-form]');
   await quiz.locator('input[type="radio"]').first().check();
   await quiz.locator('[type="submit"]').click();

@@ -145,7 +145,7 @@
         for (const link of header.querySelectorAll("[data-lesson-target]")) {
           const target = Number(link.dataset.lessonTarget);
           const destination = routeFor(navigation, target, module) ?? routeFor(navigation, target, null);
-          if (destination) link.href = destination;
+          if (destination) link.href = destination + link.hash;
         }
       }
       recordVisit(lesson, module);

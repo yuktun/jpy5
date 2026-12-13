@@ -47,8 +47,8 @@ const secondaryOf = { notes: ["notes", "flashcards"], review: ["review", "quiz",
 const submenuLabels = {
   vocabulary: ["生字卡", "詞表與搜尋", "老師副詞"],
   notes: ["文法筆記", "記憶卡"],
-  reading: ["課文", "課後練習"],
-  textbook: ["完整會話", "重點句子", "更多練習"],
+  reading: ["課文", "課本活動", "更多練習"],
+  textbook: ["完整會話", "課本活動", "更多練習"],
   review: ["本課練習", "文法測驗", "測驗紀錄"]
 };
 

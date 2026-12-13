@@ -142,11 +142,22 @@
     }
     return bottom;
   }
+  let visibleIndex = -1;
   function updateCurrent() {
     const threshold = topClearance() + 30;
     let current = 0;
     headings.forEach((heading, index) => { if (heading.getBoundingClientRect().top <= threshold) current = index; });
     if (scrollY + innerHeight >= document.documentElement.scrollHeight - 2) current = headings.length - 1;
+    const active = desktopLinks[current];
+    if (active && !mobile.matches && visibleIndex !== current) {
+      const sidebar = active.closest('nav');
+      const box = sidebar.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      if (item.top < box.top || item.bottom > box.bottom) {
+        sidebar.scrollTop += item.top - box.top - (box.height - item.height) / 2;
+      }
+      visibleIndex = current;
+    }
     for (const entries of [links, desktopLinks]) {
       entries.forEach((link, index) => {
         if (index === current) link.setAttribute('aria-current', 'location');
@@ -189,7 +200,7 @@
     requestAnimationFrame(() => { queued = false; updateCurrent(); });
   }
   addEventListener('scroll', queueCurrent, { passive: true });
-  addEventListener('resize', queueCurrent);
+  addEventListener('resize', () => { visibleIndex = -1; queueCurrent(); });
   updateCurrent();
   const fragment = headings.find(heading => `#${heading.id}` === location.hash);
   if (fragment) requestAnimationFrame(() => fragment.scrollIntoView({ block: 'start', behavior: 'instant' }));

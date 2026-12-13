@@ -19,7 +19,7 @@ for(const file of ['chapter-14-vocabulary.html']){
   assert.doesNotMatch(source,/data-teacher-section|data-teacher-content|teacher-access\.mjs/);
   assert.equal((source.match(/class="teacher-adverb-card"/g)||[]).length,4);
   assert.equal((source.match(/data-answer-toggle/g)||[]).length,2);
-  assert.match(source,/<details[^>]+id="teacher-adverbs"[^>]*>\s*<summary>老師副詞筆記<\/summary>/);
+  assert.match(source,/<section[^>]+id="teacher-adverbs"[^>]*>\s*<div class="teacher-adverb-grid">/);
   assert.match(source,/https:\/\/drive\.google\.com\/file\//);
   const published=execFileSync('git',['show',`2cb386d9fe158d8ccc18b6d43c3f09d93afd8fee:${file}`],{encoding:'utf8'});
   const outsidePanel=html=>html.replace(/\r\n/g,'\n').replace(/<!-- BEGIN SHARED ADVERB NOTES -->[\s\S]*?<!-- END SHARED ADVERB NOTES -->/,'').replace('<script type="module" src="assets/teacher-access.mjs"></script>','');
@@ -27,7 +27,8 @@ for(const file of ['chapter-14-vocabulary.html']){
   const panel=html=>html.replace(/\r\n/g,'\n').match(/<!-- BEGIN SHARED ADVERB NOTES -->[\s\S]*?<!-- END SHARED ADVERB NOTES -->/)?.[0];
   assert.ok(panel(initial),'Initial adverb panel exists');
   assert.equal(panel(atRelease(migrationRelease,file)),panel(initial),'Historical migration must preserve its approved adverb panel');
-  assert.equal(panel(source),panel(atRelease('77c2990',file)), 'Reviewed public adverb panel content changed');
+  const content = html => panel(html).match(/<div class="teacher-adverb-grid">[\s\S]*?<\/article>(?=\s*<(?:div class="adverb-references"|\/div>\s*<\/details>))/)[0];
+  assert.equal(content(source),content(atRelease('77c2990',file)), 'Reviewed public adverb cards and exercises changed');
   assert.equal(outsidePanel(initial),outsidePanel(published),'Initial vocabulary page differs from historical public boundary');
   const vocabularyCorrections=html=>outsidePanel(html)
     .replace(/\n  <link rel="stylesheet" href="assets\/ch13-teacher-additions\.css\?v=2">\n  <link rel="stylesheet" href="assets\/ch14-teacher-additions\.css\?v=1">\n  <script src="assets\/ch14-teacher-additions\.js\?v=[12]" defer><\/script>\n/,'')
@@ -124,7 +125,8 @@ assert.deepEqual(publicDelta,[
 for(const page of ['notes','flashcards','quiz','history']){
   const source=await readFile(`chapter-14-${page}.html`,'utf8');
   assert.match(source,/<script[^>]*src="assets\/ch14-data\.js/);
-  assert.equal((source.match(/class="lesson-pills module-lesson-switcher"/g)||[]).length,page==='notes'?0:1);
+  assert.equal((source.match(/class="book-lesson-picker"/g)||[]).length,1);
+  assert.equal((source.match(/data-lesson-target=/g)||[]).length,8);
   assert.doesNotMatch(source,/data-teacher-section="grammar"|data-grammar-template|teacher-grammar-frame/);
 }
 const grammarPage=await readFile('chapter-14-notes.html','utf8');

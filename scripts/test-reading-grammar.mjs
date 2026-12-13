@@ -943,7 +943,7 @@ async function otherLessonInteractions(fixture) {
     await page.locator("#furigana-toggle").click();
     assert.deepEqual(await passageSnapshot(page), original);
 
-    assert(await page.locator("[data-reader-quiz]").isVisible());
+    assert(await page.locator("#reading-practice-stage [data-textbook-draft]").first().isVisible());
     const textbookMode = lesson >= 19 ? "source" : "questions";
     await chooseReadingActivity(page, textbookMode);
     const draft = page.locator("#reading-practice-stage [data-textbook-draft]:visible").first();

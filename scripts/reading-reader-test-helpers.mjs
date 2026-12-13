@@ -15,8 +15,7 @@ export async function showReadingWorkspace(page, view) {
 
 export async function chooseReadingActivity(page, mode) {
   if (mode === "original") return showReadingWorkspace(page, "original");
-  await showReadingWorkspace(page, "practice");
-  const activity = page.locator(`#reader-practice [data-reading-mode="${mode}"]`);
+  const activity = page.locator(`.reader-mobile-tabs [data-reading-mode="${mode}"]`);
   if (!await activity.isVisible()) await page.locator("[data-reader-more]").click();
   await activity.click();
 }
@@ -36,8 +35,8 @@ export async function openReadingDisplay(page) {
 export async function toggleReadingFurigana(page) {
   const toggle = page.locator("#furigana-toggle");
   if (await toggle.isVisible()) return toggle.click();
-  const selected = await page.locator('[data-reader-view][aria-pressed="true"]').getAttribute("data-reader-view");
+  const selected = await page.locator('.reader-mobile-tabs [data-reading-mode][aria-pressed="true"]').getAttribute("data-reading-mode");
   await showReadingWorkspace(page, "original");
   await toggle.click();
-  await showReadingWorkspace(page, selected);
+  await chooseReadingActivity(page, selected);
 }

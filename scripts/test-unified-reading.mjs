@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, sep, extname } from "node:path";
 import { chromium } from "playwright";
-import { openReadingTools, showReadingWorkspace } from "./reading-reader-test-helpers.mjs";
+import { chooseReadingActivity, openReadingTools, showReadingWorkspace } from "./reading-reader-test-helpers.mjs";
 
 const root = process.cwd();
 const types = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json" };
@@ -60,17 +60,58 @@ try {
         assert(await practice.isVisible());
         assert.equal(await passage.isVisible(), false);
       }
+      assert.equal(await practice.locator("[data-reader-quiz]").count(), 0);
+      assert(await practice.locator('textarea').count() > 0, 'Textbook activities load first');
+      await chooseReadingActivity(page, 'quiz');
       assert.equal(await practice.locator("[data-reader-quiz]").count(), 1);
       assert.equal(await practice.locator("[data-reader-quiz] fieldset legend").count(), 1);
-      const question = await page.evaluate(() => window.JPY5_READING.questions[0]);
+      const questions = await page.evaluate(() => window.JPY5_READING.questions);
+      const question = questions[0];
       await practice.locator(`input[name="reader-answer"][value="${question.answer}"]`).check();
       await practice.getByRole("button", { name: "確定答案" }).click();
       assert.match(await practice.locator(".reader-quiz-feedback").innerText(), /答對/);
       await practice.getByRole("button", { name: "查看原文" }).click();
-      assert(await passage.locator(`[data-reading-paragraph="${question.paragraph}"]`).isVisible());
-      await showReadingWorkspace(page, "practice");
+      const preview = page.locator('.reader-preview[open]');
+      assert(await preview.isVisible());
+      assert(await preview.locator(`[data-preview-paragraph="${question.paragraph}"]`).evaluate(node => {
+        const box = node.parentElement.getBoundingClientRect();
+        const top = node.getBoundingClientRect().top;
+        return top >= box.top && top < box.bottom;
+      }));
+      assert.equal(await preview.locator('p').count(),await passage.locator("[data-reading-paragraph]").count());
+      await page.keyboard.press('Escape');
+      assert(await preview.isHidden());
+      assert(await practice.locator('[data-reader-jump]').evaluate(el => el === document.activeElement));
+      assert.match(await practice.locator(".reader-quiz-feedback").innerText(), /答對/);
       await practice.getByRole("button", { name: "下一題" }).click();
       assert.match(await practice.locator(".reader-quiz-count").innerText(), /第 2 題/);
+
+      // Exercise the remaining questions before submission, including the last paragraph.
+      for (const [index, item] of questions.entries()) {
+        if (!index) continue;
+        const choice = practice.locator('input[name="reader-answer"]').first();
+        await choice.check();
+        const jump = practice.locator('[data-reader-jump]');
+        await jump.scrollIntoViewIfNeeded();
+        const position = () => practice.evaluate(node => [window.scrollY, node.scrollTop]);
+        const before = await position();
+        await jump.click();
+        const target = preview.locator(`[data-preview-paragraph="${item.paragraph}"]`);
+        assert(await target.evaluate(node => {
+          const box = node.parentElement.getBoundingClientRect();
+          const top = node.getBoundingClientRect().top;
+          return top >= box.top && top < box.bottom;
+        }), `Lesson ${lesson} Q${index + 1} opens at the correct paragraph`);
+        if (index % 2) await preview.getByRole('button', {name:'關閉原文'}).click();
+        else await page.mouse.click(4, 4);
+        await preview.waitFor({state:'detached'});
+        assert.deepEqual(await position(), before);
+        assert(await choice.isChecked());
+        if (index + 1 < questions.length) {
+          await practice.locator('button[type="submit"]').click();
+          await practice.locator('[data-reader-quiz-next]').click();
+        }
+      }
 
       const source = await page.evaluate(() => window.JPY5_READING.paragraphs.map(paragraph => paragraph.zh));
       await showReadingWorkspace(page, "original");

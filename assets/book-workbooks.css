@@ -530,6 +530,8 @@
 }
 @media (min-width: 681px) {
   .ch14-notes-mobile .book-notes {
+    /* Keep the viewport as the sticky index's scroll container. */
+    overflow: visible;
     display: grid;
     grid-template-columns: minmax(160px, 1fr) minmax(0, 3fr);
     align-items: start;

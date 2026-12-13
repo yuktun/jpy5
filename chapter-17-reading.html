@@ -25,8 +25,8 @@
     <script src="assets/analytics.js" defer></script>
       <script src="assets/lesson-quick-switcher.js?v=8" defer></script>
 
-  <script src="assets/unified-reading.js?v=20261213" defer></script>
-  <link rel="stylesheet" href="assets/unified-reading.css?v=2026121302">
+  <script src="assets/unified-reading.js?v=2026121303" defer></script>
+  <link rel="stylesheet" href="assets/unified-reading.css?v=2026121303">
   <link rel="stylesheet" href="assets/study-design.css?v=2026121302">
   <link rel="stylesheet" href="assets/study-media.css?v=2026121302">
   <link rel="stylesheet" href="assets/reading-grammar.css?v=3">
@@ -73,23 +73,19 @@
     </nav>
   </header>
   <main class="reading-shell reader-shell">
-    <div class="book-secondary-nav reader-mobile-tabs" role="group" aria-label="閱讀工作區">
+    <nav class="book-secondary-nav reader-mobile-tabs" aria-label="閱讀工作區">
       <button type="button" data-reader-view="original" data-reading-mode="original" aria-controls="reading-stage" aria-pressed="true">課文</button>
-      <button type="button" data-reader-view="practice" aria-controls="reader-practice" aria-pressed="false">課後練習</button>
-    </div>
+      <button type="button" data-reader-view="practice" data-reading-mode="questions" aria-controls="reader-practice" aria-pressed="false">課本活動</button>
+      <details class="reader-more">
+        <summary data-reader-more>更多練習</summary>
+        <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
+      </details>
+    </nav>
     <div class="reader-workspace">
       <section id="reading-stage" class="reading-stage" aria-label="原文"></section>
-      <aside class="reader-companion" aria-label="課後練習">
+      <aside class="reader-companion" aria-label="課本活動及練習">
         <div class="reader-companion-inner">
-          <section id="reader-practice" tabindex="-1" aria-label="課後練習">
-            <div class="reader-practice-nav">
-              <button type="button" data-reading-mode="quiz" aria-pressed="true">閱讀問題</button>
-              <button type="button" data-reading-mode="mistakes" aria-pressed="false">錯題重溫</button>
-              <details class="reader-more">
-                <summary data-reader-more aria-label="更多閱讀練習">更多</summary>
-                <div class="reader-popover reader-more-menu" data-reader-more-menu></div>
-              </details>
-            </div>
+          <section id="reader-practice" tabindex="-1" aria-label="課本活動及練習">
             <div id="reading-practice-stage"></div>
           </section>
         </div>

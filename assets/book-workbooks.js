@@ -38,7 +38,10 @@
     const notes = adverbs.contains(target);
     layout.hidden = notes;
     adverbs.hidden = !notes;
-    if (notes && adverbs instanceof HTMLDetailsElement) adverbs.open = true;
+    for (const link of document.querySelectorAll('[data-lesson-target]')) {
+      const path = link.getAttribute('href').split('#')[0];
+      link.setAttribute('href', notes ? path + '#teacher-adverbs' : path);
+    }
     sources.hidden = !sources.contains(target);
     list.hidden = !open;
     page.classList.toggle('is-list-open', open);
