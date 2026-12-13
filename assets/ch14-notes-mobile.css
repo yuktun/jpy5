@@ -4,6 +4,14 @@
 .ch14-examples-rest > .example:first-child { margin-top: 15px; }
 .ch14-toc-sheet { display: none; }
 
+/* Keep both columns of the grammar comparisons visible inside the dialog. */
+.grammar-extra-table { min-width: 0; table-layout: fixed; line-height: 1.65; overflow-wrap: anywhere; }
+.grammar-extra-table th:first-child { width: 32%; }
+@media (max-width: 560px) {
+  .grammar-extra-table th, .grammar-extra-table td { padding: 8px; }
+  .grammar-extra-table th:first-child { width: 35%; }
+}
+
 @media (max-width: 680px) {
   /* The fixed control occupies its own gutter, outside every reading surface. */
   .ch14-notes-mobile { --ch14-toc-gutter: calc(68px + env(safe-area-inset-right, 0px)); }

@@ -161,14 +161,20 @@ for (const file of grammarExtraFiles) {
     const { headings, rows } = extra.comparison;
     assert(rows.every(row => row.length === headings.length || row.length === headings.length + 1), `${file} ${extra.title} contains an unsupported comparison row`);
     assert(rows.every(row => row.length === rows[0].length), `${file} ${extra.title} must use a consistent comparison-table structure`);
+    assert.equal(headings.length, 2, extra.title);
+    assert(rows.length >= 5 && rows.every(row => row.length === 2 && row.every(cell => typeof cell === "string" && cell.trim())), extra.title);
+    assert.equal(new Set(rows.map(row => row[0])).size, rows.length, extra.title);
+    assert(extra.examples.length >= 4 && extra.examples.every(pair => pair.length === 2 && pair.every(text => text.trim())), extra.title);
   }
 }
 const lesson13Extras = await grammarExtras("ch13-grammar-extra-data.js");
 const listeningExpressions = lesson13Extras.find(extra => extra.grammarIds.includes("ndatte"));
-assert.deepEqual(JSON.parse(JSON.stringify(listeningExpressions.comparison)), {
-  headings: ["表達", "重點"],
-  rows: [["～んだって", "日常口語轉述；升調可確認"], ["～そうです（傳聞）", "較適合一般禮貌的資訊轉述"], ["～よね", "尋求認同，不必涉及第三方消息"]]
-}, "Focused Lesson 13 comparison must remain a two-column table without undefined cells");
+assert.deepEqual(Array.from(listeningExpressions.comparison.headings), ["相關文法", "用法與分別"]);
+const listeningRows = new Map(listeningExpressions.comparison.rows);
+assert.match(listeningRows.get("～んだって"), /轉述.*升調.*確認/);
+assert.match(listeningRows.get("～そうです（傳聞）"), /禮貌.*轉述/);
+assert.match(listeningRows.get("～よね"), /認同.*未必來自第三者/);
+assert(listeningExpressions.comparison.rows.some(([form]) => form.includes("Nだって（第18課）")));
 assert(notes.includes('const [label, ...values] = row;'), "two-column comparisons must render one row header and one value cell");
 assert(notes.includes('values.map(value => `<td>${escapeHtml(value)}</td>`).join("")'), "three-column comparisons must retain every comparison value");
 assert.match(analytics, /location\.origin !== "https:\/\/sasukimm\.github\.io"/);

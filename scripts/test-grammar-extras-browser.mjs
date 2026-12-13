@@ -54,6 +54,11 @@ try{
       assert.deepEqual(await dialog.locator('.grammar-extra-examples article p[lang="ja"]').allTextContents(),extra.examples.map(e=>e[0]));
       assert.deepEqual(await dialog.locator('.grammar-extra-examples article p:not([lang])').allTextContents(),extra.examples.map(e=>e[1]));
       assert.equal(await dialog.locator('.grammar-extra-table tbody tr').count(),extra.comparison.rows.length);
+      assert.deepEqual(await dialog.locator('.grammar-extra-table tbody tr').evaluateAll(rows =>
+        rows.map(row => Array.from(row.cells, cell => cell.textContent))), extra.comparison.rows);
+      assert(await dialog.locator('.grammar-extra-table-wrap').evaluate(wrap =>
+        [wrap, ...wrap.querySelectorAll('th,td')].every(el => el.scrollWidth <= el.clientWidth + 1)),
+        `comparison overflow ${lesson}/${id} ${width}/${theme}`);
       assert(!/undefined|開始了|職場情境對話/.test(await dialog.textContent()));
       assert(await dialog.evaluate(node=>{
         const box=node.getBoundingClientRect(),body=node.querySelector('.grammar-extra-body');
