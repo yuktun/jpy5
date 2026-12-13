@@ -1,12 +1,14 @@
 .focus-reader {
-  --reading-grammar-blue: #14538b;
-  --reading-grammar-teal: #006b62;
+  --reading-grammar-blue: #174478;
+  --reading-grammar-alternate: #942b3d;
+  --reading-grammar-underline-ink: 72%;
   --reading-grammar-border: #779cc7;
 }
 
 html[data-theme="dark"] .focus-reader {
   --reading-grammar-blue: #92c5ff;
-  --reading-grammar-teal: #7de0c0;
+  --reading-grammar-alternate: #7de0c0;
+  --reading-grammar-underline-ink: 44%;
   --reading-grammar-border: #a7c2e8;
 }
 
@@ -15,13 +17,14 @@ html[data-theme="dark"] .focus-reader {
   color: var(--grammar-hit-ink);
   border-radius: 3px;
   cursor: pointer;
-  text-decoration: underline 1px color-mix(in srgb, currentColor 44%, transparent);
+  text-decoration: underline 1px color-mix(in srgb, currentColor var(--reading-grammar-underline-ink), transparent);
   text-underline-offset: .2em;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
 
-.reading-grammar-hit-alternate { --grammar-hit-ink: var(--reading-grammar-teal); }
+.reading-grammar-hit-alternate { --grammar-hit-ink: var(--reading-grammar-alternate); }
+html:not([data-theme="dark"]) .reading-grammar-hit-alternate { text-decoration-style: dotted; }
 :is(.reader-article-heading, .reader-workspace .translation-original) .reading-grammar-hit rt { color: inherit; }
 
 .focus-reader .reading-grammar-hit:focus-visible {
