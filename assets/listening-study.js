@@ -241,6 +241,8 @@
             heading.querySelector(".heading-actions")?.remove();
           }
           heading.append(aids);
+        } else if (mode === "activities") {
+          stage.querySelector(".listening-activity-body").prepend(aids);
         } else if (heading) {
           heading.after(aids);
         } else {
@@ -249,8 +251,9 @@
       }
 
       const knownModes = new Set(buttons.map(button => button.dataset.mode));
-      const aliases = new Map([["prompts", "comprehension"], ["expressions", "comprehension"]]);
-      const normalize = mode => aliases.get(mode) || mode;
+      const oldSections = new Map([["prompts", 1], ["comprehension", 1], ["expressions", 2]]);
+      let section;
+      let disposeContents;
 
       more.addEventListener("click", event => {
         if (!more.open || !event.target.closest("[data-mode]")) return;
@@ -269,11 +272,12 @@
       return {
         player: prepareDock(audio),
         initialMode(saved) {
-          const requested = normalize(new URLSearchParams(location.search).get("mode"));
-          const previous = normalize(saved);
-          const mode = knownModes.has(requested) || requested === "translation" ? requested : previous;
+          const requested = new URLSearchParams(location.search).get("mode");
+          const mode = knownModes.has(requested) || oldSections.has(requested) || requested === "translation" ? requested : saved;
           translated = mode === "translation";
           if (location.hash === "#teacher-dec05-overview") return "dialogue";
+          section = location.hash.match(/^#listening-part-([12])(?:-title)?$/)?.[1] || oldSections.get(mode);
+          if (section) return "activities";
           return knownModes.has(mode) ? mode : "dialogue";
         },
         rendered(mode, translations, furigana) {
@@ -283,6 +287,12 @@
             hideFocus = false;
             full.disabled = false;
             translated = false;
+          }
+          disposeContents?.();
+          disposeContents = null;
+          if (mode === "activities") {
+            disposeContents = JPY5ListeningPartTwo.prepare(stage, section);
+            section = null;
           }
           updateAids(mode, furigana);
           stage.dataset.listeningMode = mode;

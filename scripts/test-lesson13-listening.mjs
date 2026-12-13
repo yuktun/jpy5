@@ -56,8 +56,9 @@ try {
     await page.locator('[data-shadow-nav="next"]').click();
     assert.match(await page.locator(".shadowing-head span").innerText(), /\d+\/21/);
 
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "supplement");
     assert.equal(await page.locator("[data-comprehension]").count(), 7);
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator(".textbook-answer-card").count(), 7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(), 0, "official answers should start hidden");
     await page.locator('[data-reveal="tb-l1"]').click();
@@ -66,11 +67,11 @@ try {
     assert.match(await page.locator('[data-answer-panel="tb-e2"]').innerText(), /解答冊表記。會話本文／3\. もう一度聞こう/);
     await page.locator('[data-draft="tb-l1"]').fill(`四つだと思います ${viewport.width}`);
     await chooseListeningMode(page, "dialogue");
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator('[data-draft="tb-l1"]').inputValue(), `四つだと思います ${viewport.width}`);
 
     await chooseListeningMode(page, "activities");
-    assert.equal(await page.locator(".textbook-activity-card").count(), 3);
+    assert.equal(await page.locator(".textbook-activity-card").count(), 4);
     assert.equal(await page.locator(".textbook-task-card").count(), 10);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(), 0, "activity examples should start hidden");
     assert.equal(await page.locator("[data-reveal]").first().innerText(), "參考回答例を見る");
@@ -89,10 +90,10 @@ try {
   }
 
   await page.goto(`${base}/chapter-13-textbook.html`);
-  await chooseListeningMode(page, "comprehension");
+  await chooseListeningMode(page, "supplement");
   await page.locator('[data-comprehension="c1"] [data-comprehension-answer="2"]').click();
   await page.reload();
-  await chooseListeningMode(page, "comprehension");
+  await chooseListeningMode(page, "supplement");
   assert.equal(await page.locator('[data-comprehension="c1"] button.correct').count(), 1, "existing comprehension progress did not persist");
   assert.deepEqual(errors, [], errors.join("\n"));
   console.log("Lesson 13 listening checks passed for data integrity, saved drafts, hidden answers, shadowing, and desktop/iPad/mobile layouts.");

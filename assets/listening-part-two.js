@@ -1,101 +1,152 @@
-/* Keep the textbook's two listening question groups visible without changing saved answers. */
+// The first four lessons use flat question IDs. Later lessons already render
+// separate groups and keep distinct keys for prompt and expression notes.
 window.JPY5ListeningPartTwo = (() => {
-  const make = (tag, className, text) => {
-    const node = document.createElement(tag);
-    if (className) node.className = className;
-    if (text) node.textContent = text;
-    return node;
-  };
+  function questions(items, card) {
+    return [false, true].map(expression => {
+      const cards = items.filter(q => q.id.startsWith("tb-e") === expression).map(card);
+      return `<section class="textbook-listen-section"><div class="textbook-answer-grid">${cards.join("")}</div></section>`;
+    }).join("");
+  }
 
-  let pendingNavigation;
+  function make(tag, className, text) {
+    const element = document.createElement(tag);
+    element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
 
-  function prepare(stage) {
-    pendingNavigation?.disconnect();
-    const data = window.JPY5_CONVERSATION;
-    const questions = data.textbookQuestions || data.textbook?.listenQuestions;
-    let groups;
-    if (questions) {
-      const original = stage.querySelector('.textbook-listen-section');
-      const cards = [...original.querySelectorAll('.textbook-answer-card')];
-      const supplement = make('section', 'listening-supplement');
-      const oldHeading = stage.querySelector('.stage-heading');
-      const customQuestions = stage.querySelector('.reading-question-list');
-      oldHeading.querySelector('.kicker').textContent = '補充練習';
-      oldHeading.querySelector('h2').textContent = '自訂理解練習';
-      oldHeading.querySelector('span').textContent = `${data.comprehension.length} 題補充練習`;
-      supplement.append(oldHeading, customQuestions);
+  function prepare(stage, initialPart) {
+    const list = stage.querySelector(".textbook-activity-list");
+    const sections = [...stage.querySelectorAll(".textbook-listen-section")];
+    const second = make("section", "textbook-activity-card listening-questions");
+    second.innerHTML = '<header class="listening-part-two-heading"><h2 lang="ja">2. 聞いてみよう</h2></header>';
+    const labels = ["內容理解", "表現理解"];
+    sections.forEach((group, i) => {
+      group.id = `listening-part-${i + 1}`;
+      group.setAttribute("aria-labelledby", group.id + "-title");
+      const heading = make("h3", "listening-group-title", `${i + 1}）${labels[i]}`);
+      heading.id = group.id + "-title";
+      const prompt = make("p", "listening-instruction", i ? "表現を聞き取りましょう。どう言いましたか。" : "内容を聞き取りましょう。");
+      prompt.lang = "ja";
+      group.prepend(heading, prompt);
+      second.append(group);
+    });
+    list.firstElementChild.after(second);
+    stage.querySelector(":scope > .stage-heading")?.remove();
+    const body = make("div", "listening-activity-body");
+    body.append(...stage.childNodes);
+    body.append(make("p", "listening-activity-note", "自由作答，不自動評分。筆記會自動儲存，查看參考答案不會覆寫你的答案。"));
 
-      const heading = make('div', 'stage-heading listening-part-two-heading');
-      const title = make('div');
-      title.append(make('p', 'kicker', '課本原題 · 話す・聞く'), make('h2', '', '聆聽第二部分 · 2. 聞いてみよう'));
-      heading.append(title);
-      const note = make('p', 'listening-part-two-note', '先聽錄音，再寫下答案；官方答案預設隱藏。自由作答，不自動評分。');
-      groups = [1, 2].map(part => {
-        const section = make('section', 'textbook-listen-section');
-        const divider = make('div', 'section-divider');
-        divider.append(make('h2', '', part === 1 ? '1）內容理解' : '2）表現理解'));
-        divider.append(make('p', '', part === 1 ? '内容を聞き取りましょう。' : '表現を聞き取りましょう。どう言いましたか。'));
-        const grid = make('div', 'textbook-answer-grid');
-        cards.forEach((card, index) => {
-          const questionPart = questions[index].id.startsWith('tb-e') ? 2 : 1;
-          if (questionPart === part) grid.append(card);
-        });
-        section.append(divider, grid);
-        return section;
+    const nav = make("nav", "listening-index");
+    nav.setAttribute("aria-label", "課本活動目錄");
+    nav.append(make("h2", "", "課本活動目錄"));
+    const trigger = make("button", "listening-index-trigger", "目錄");
+    trigger.type = "button";
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-expanded", "false");
+    const sheet = make("dialog", "listening-index-sheet");
+    sheet.setAttribute("aria-label", "課本活動目錄");
+    const close = make("button", "listening-index-close", "關閉");
+    close.type = "button";
+    sheet.append(close);
+    stage.append(nav, body, trigger, sheet);
+
+    const entries = [];
+    function jump(heading) {
+      if (sheet.open) sheet.close();
+      heading.focus({preventScroll: true});
+      const align = () => {
+        heading.scrollIntoView({behavior: "instant", block: "start"});
+        update();
+      };
+      align();
+      // Closing a sheet may change the viewport width and reflow the cards.
+      requestAnimationFrame(() => {
+        if (heading.isConnected && document.activeElement === heading) align();
       });
-      stage.replaceChildren(heading, note, ...groups, supplement);
-    } else {
-      groups = [...stage.querySelectorAll('.textbook-listen-section')];
-      const heading = stage.querySelector('.stage-heading');
-      heading.classList.add('listening-part-two-heading');
-      heading.querySelector('.kicker').textContent = '課本原題 · 話す・聞く';
-      heading.querySelector('h2').textContent = '聆聽第二部分 · 2. 聞いてみよう';
-      groups[0].querySelector('.section-divider h2').textContent = '1）內容理解';
-      groups[1].querySelector('.section-divider h2').textContent = '2）表現理解';
+    }
+    function add(heading, label, count) {
+      const link = make("a", count ? "listening-index-part" : "", label);
+      heading.tabIndex = -1;
+      link.href = "?mode=activities#" + heading.id;
+      if (count) link.append(make("span", "", count + " 題"));
+      else link.lang = "ja";
+      link.addEventListener("click", event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        jump(heading);
+      });
+      entries.push({heading, link});
+      nav.append(link);
+    }
+    for (const activity of list.querySelectorAll(":scope > .textbook-activity-card")) {
+      const heading = activity.querySelector("header h2");
+      const title = heading.cloneNode(true);
+      title.querySelectorAll("rt, rp").forEach(node => node.remove());
+      const label = title.textContent.trim();
+      heading.id = "listening-activity-" + label.split(".")[0];
+      add(heading, label);
+      if (activity === second) sections.forEach((group, i) =>
+        add(group.querySelector("h3"), labels[i], group.querySelectorAll(".textbook-answer-card").length));
     }
 
-    const navigation = make('nav', 'listening-part-nav');
-    navigation.setAttribute('aria-label', '聆聽第二部分題組');
-    groups.forEach((group, index) => {
-      group.id = `listening-part-${index + 1}`;
-      const heading = group.querySelector('.section-divider h2');
-      heading.id = `${group.id}-title`;
-      heading.tabIndex = -1;
-      group.setAttribute('aria-labelledby', heading.id);
-      const count = group.querySelectorAll('.textbook-answer-card').length;
-      const link = make('a', 'secondary-button', `${index + 1}）${index ? '表現理解' : '內容理解'} · ${count} 題`);
-      link.href = `#${group.id}`;
-      link.addEventListener('click', event => {
-        event.preventDefault();
-        heading.focus({preventScroll: true});
-        pendingNavigation?.disconnect();
-        const align = () => {
-          const switcher = document.querySelector('.lesson-quick-switcher');
-          const offset = (switcher?.offsetHeight || 0) + 32;
-          window.scrollTo({top: window.scrollY + group.getBoundingClientRect().top - offset, behavior: 'instant'});
-          return switcher;
-        };
-        const settle = () => requestAnimationFrame(() => {
-          if (!heading.isConnected || document.activeElement !== heading) return;
-          align();
-          requestAnimationFrame(() => {
-            if (heading.isConnected && document.activeElement === heading) align();
-          });
-        });
-        settle();
-        if (!align()) {
-          // Navigation is inserted after its JSON fetch, which can finish after a jump.
-          pendingNavigation = new MutationObserver(() => {
-            if (!document.querySelector('.lesson-quick-switcher')) return;
-            pendingNavigation.disconnect();
-            if (heading.isConnected && document.activeElement === heading) { align(); settle(); }
-          });
-          pendingNavigation.observe(document.body, {childList: true});
-        }
-      });
-      navigation.append(link);
+    const mobile = matchMedia("(max-width: 680px)");
+    let current, frame;
+    function update() {
+      let active = entries[0];
+      for (const entry of entries) {
+        if (entry.heading.getBoundingClientRect().top <= 48) active = entry;
+      }
+      if (current === active) return;
+      current?.link.removeAttribute("aria-current");
+      current = active;
+      current.link.setAttribute("aria-current", "location");
+      if (!mobile.matches) {
+        const box = nav.getBoundingClientRect(), item = current.link.getBoundingClientRect();
+        if (item.top < box.top || item.bottom > box.bottom) nav.scrollTop += item.top - box.top - box.height / 3;
+      }
+    }
+    function queue() {
+      if (!frame) frame = requestAnimationFrame(() => { frame = null; update(); });
+    }
+    function layout() {
+      if (sheet.open) sheet.close();
+      if (mobile.matches) sheet.prepend(nav);
+      else stage.prepend(nav);
+      current?.link.removeAttribute("aria-current");
+      current = null;
+      queue();
+    }
+    trigger.onclick = () => {
+      sheet.showModal();
+      trigger.setAttribute("aria-expanded", "true");
+      (current || entries[0]).link.focus();
+    };
+    close.onclick = () => sheet.close();
+    sheet.onclose = () => trigger.setAttribute("aria-expanded", "false");
+    sheet.onclick = event => {
+      const box = sheet.getBoundingClientRect();
+      if (event.target === sheet && (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom)) sheet.close();
+    };
+    const controller = new AbortController();
+    const {signal} = controller;
+    mobile.addEventListener("change", layout, {signal});
+    window.addEventListener("scroll", queue, {passive: true, signal});
+    window.addEventListener("resize", queue, {signal});
+    const resize = new ResizeObserver(queue);
+    resize.observe(body);
+    layout();
+    const target = initialPart ? sections[initialPart - 1].querySelector("h3")
+      : entries.find(entry => "#" + entry.heading.id === location.hash)?.heading;
+    if (target) requestAnimationFrame(() => {
+      if (body.isConnected) jump(target);
     });
-    stage.querySelector('.listening-part-two-heading').after(navigation);
+    return () => {
+      controller.abort();
+      resize.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }
-  return {prepare};
+  return {prepare, questions};
 })();

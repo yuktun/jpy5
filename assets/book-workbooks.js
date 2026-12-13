@@ -80,7 +80,6 @@
       history.replaceState(history.state, '', location.pathname + location.search);
     }
     showView(view);
-    if (view === list) search.focus({ preventScroll: true });
   }
   cardsButton.addEventListener('click', () => selectView(null));
   listButton.addEventListener('click', () => selectView(list));

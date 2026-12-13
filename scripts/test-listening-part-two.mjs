@@ -25,6 +25,14 @@ const browser = await chromium.launch({headless:true,...(process.env.JPY5_BROWSE
 const context = await browser.newContext({serviceWorkers:'block'});
 const page = await context.newPage();
 const errors = [];
+async function jumpToGroup(part) {
+  const trigger = page.locator('.listening-index-trigger');
+  if (await trigger.isVisible()) await trigger.click();
+  const link = page.locator(`.listening-index a[href$="#listening-part-${part}-title"]`);
+  await link.click();
+  await page.waitForFunction(part => document.querySelector('.listening-index a[aria-current]')?.hash === '#listening-part-' + part + '-title', part, {timeout: 3000});
+  assert(await page.locator('.listening-index-sheet').isHidden());
+}
 page.on('pageerror',error => errors.push(error.message));
 await mkdir('tmp/listening-part-two',{recursive:true});
 
@@ -37,9 +45,9 @@ try {
     const delayNavigation = async route => { await navigationReady; await route.continue(); };
     await page.route('**/assets/lesson-navigation.json',delayNavigation);
     await page.goto(`${base}/chapter-${lesson}-textbook.html`,{waitUntil:'domcontentloaded'});
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator('.lesson-quick-switcher').count(),1,'Static lesson navigation is available before the JSON request returns');
-    await page.locator('.listening-part-nav a').first().click();
+    await jumpToGroup(1);
     release();
     await page.waitForFunction(lesson => JSON.parse(localStorage.getItem('jpy5-navigation-last-visit-v1'))?.lesson === lesson, lesson);
     assert.equal(await page.locator('.lesson-quick-switcher').count(),1,'Navigation validation must preserve the original header');
@@ -74,23 +82,25 @@ try {
         assert.equal(await page.locator('#listening-part-1 textarea').first().inputValue(),'之前的內容答案');
         assert.equal(await page.locator('#listening-part-2 textarea').first().inputValue(),'之前的表現答案');
       }
-      const entry = page.locator('.listening-more [data-mode="comprehension"]');
-      await chooseListeningMode(page, "comprehension");
-      assert.equal(await entry.textContent(), "聆聽第二部分");
-      assert.equal(await page.locator(".listening-more summary.active").getAttribute("aria-label"), "更多練習，目前為聆聽第二部分");
-      assert.equal(await entry.evaluate(button=>button.classList.contains('active')),true);
+      const entry = page.locator('.listening-modes > [data-mode="activities"]');
+      await chooseListeningMode(page, "activities");
+      assert.equal(await entry.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('[data-mode="comprehension"]').count(), 0);
+      assert.equal(await page.locator('[data-mode="supplement"]').count(), lesson <= 16 ? 1 : 0);
+      assert.deepEqual(await page.locator('.listening-index a[lang="ja"]').evaluateAll(nodes => nodes.map(x => Number(x.textContent[0]))), lesson < 15 ? [1,2,5,6] : [1,2,4,5,6]);
       assert.match(await page.locator('.listening-part-two-heading h2').innerText(),/2\. 聞いてみよう/);
-      assert.equal(await page.locator('.listening-part-nav a').count(),2);
-      assert.equal(await page.locator('.reference-answer:not([hidden])').count(),0);
+      assert.equal(await page.locator('.listening-index-part').count(),2);
+      assert.equal(await page.locator('.reference-answer:not([hidden]):not(.textbook-example *)').count(),0);
       for (let part=1; part<=2; part++) {
         const group = page.locator(`#listening-part-${part}`);
         const cards = group.locator('.textbook-answer-card');
         assert.equal(await cards.count(),expected[lesson-13][part-1]);
-        await page.locator('.listening-part-nav a').nth(part-1).click();
+        await jumpToGroup(part);
         assert.equal(await page.evaluate(()=>document.activeElement.id),`listening-part-${part}-title`);
         await page.locator('.lesson-quick-switcher').waitFor();
         await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-        const position = await group.boundingBox();
+        const position = await group.locator('.listening-group-title').boundingBox();
+        if (width >= 681) assert.equal(Math.round((await page.locator('.listening-index').boundingBox()).y),20);
         const switcher = await page.locator('.lesson-quick-switcher').boundingBox();
         assert(position.y >= switcher.y + switcher.height, `L${lesson} part ${part} hidden by sticky navigation`);
         assert(position.y < 300, `L${lesson} part ${part} jump did not reach the group`);
@@ -107,8 +117,10 @@ try {
         await cards.first().locator('textarea').fill(`答案 L${lesson} ${part} ${width}`);
       }
       if (lesson<=16) {
+        assert.equal(await page.locator('[data-comprehension]').count(), 0);
+        await chooseListeningMode(page, "supplement");
         assert.equal(await page.locator('.listening-supplement [data-comprehension]').count(),data.comprehension.length);
-        assert.equal(await page.evaluate(()=>Boolean(document.querySelector('#listening-part-2').compareDocumentPosition(document.querySelector('.listening-supplement')) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
+        assert.equal(await page.locator('.textbook-answer-card').count(),0);
         if (width === widths[0]) {
           const question = page.locator('.listening-supplement [data-comprehension]').first();
           await question.locator('[data-comprehension-answer]').nth(data.comprehension[0].answer).click();
@@ -117,6 +129,7 @@ try {
           assert.equal(await page.evaluate(()=>JPY5.read('conversation',{}).marks[1]),'correct');
           assert.equal(await page.evaluate(()=>JPY5.read('conversation',{}).stars[3]),true);
         }
+        await chooseListeningMode(page, "activities");
       } else if (width === widths[0]) {
         assert.equal(await page.evaluate(()=>JPY5.read('conversation',{}).listenCount),11);
         assert.equal(await page.evaluate(()=>JPY5.read('conversation',{}).drafts[1]),'之前的填空答案');
@@ -126,16 +139,21 @@ try {
       await page.locator('#furigana-toggle').click();
       for (let part=1;part<=2;part++) assert.equal(await page.locator(`#listening-part-${part} textarea`).first().inputValue(),`答案 L${lesson} ${part} ${width}`);
       await chooseListeningMode(page, "dialogue");
-      await chooseListeningMode(page, "comprehension");
+      await chooseListeningMode(page, "activities");
       await page.reload();
       for (let part=1;part<=2;part++) assert.equal(await page.locator(`#listening-part-${part} textarea`).first().inputValue(),`答案 L${lesson} ${part} ${width}`);
-      assert.equal(await page.locator('.reference-answer:not([hidden])').count(),0);
+      assert.equal(await page.locator('.reference-answer:not([hidden]):not(.textbook-example *)').count(),0);
       if (lesson===14 && [390,1440].includes(width)) {
         await page.locator('.listening-part-two-heading').scrollIntoViewIfNeeded();
         await page.screenshot({path:`tmp/listening-part-two/lesson14-${width}.png`});
-        await page.locator('.listening-part-nav a').nth(1).click();
+        await jumpToGroup(2);
         await page.screenshot({path:`tmp/listening-part-two/lesson14-expressions-${width}.png`});
       }
+    }
+    for(const [mode, part] of [['prompts',1],['expressions',2],['comprehension',1]]) {
+      await page.goto(`${base}/chapter-${lesson}-textbook.html?mode=${mode}`);
+      await page.waitForFunction(part => document.activeElement.id === 'listening-part-' + part + '-title', part);
+      assert.equal(await page.locator('[data-mode="activities"]').getAttribute('aria-pressed'), 'true');
     }
     console.log(`Lesson ${lesson}: ${expected[lesson-13][0]} content + ${expected[lesson-13][1]} expression questions passed at ${widths.join('/')}px.`);
   }

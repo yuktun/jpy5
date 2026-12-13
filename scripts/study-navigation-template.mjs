@@ -36,11 +36,10 @@ export function readingNav(lesson) {
 function listeningNav(lesson) {
   const dialogue = [["dialogue", "完整會話"], ["activities", "課本活動"]];
   const exercises = [
-    ["comprehension", "聆聽第二部分", "課本 2. 聞いてみよう：1）內容理解・2）表現理解"],
     ["focus", "重點句子"],
     ...(lesson >= 17
       ? [["blanks", "3. もう一度聞こう"], ["guide", "聆聽指南"]]
-      : [["cards", "記憶卡"], ["choice", "句子選擇"], ["order", "句子重組"],
+      : [["supplement", "自訂理解練習"], ["cards", "記憶卡"], ["choice", "句子選擇"], ["order", "句子重組"],
          ["cloze", "會話填寫"], ["dictation", "精確默寫"], ["mistakes", "錯題重溫"]])
   ];
   const button = ([mode, label, title]) =>

@@ -62,8 +62,9 @@ try{
     assert.equal(await page.locator("[data-dialog-listen]").isVisible(),true);
     await page.locator("[data-dialog-close]").first().click();
 
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "supplement");
     assert.equal(await page.locator("[data-comprehension]").count(),6);
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator(".textbook-answer-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
     const draft=`留学のきっかけ ${viewport.width}`;
@@ -72,7 +73,7 @@ try{
     assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案 \/ 課本解答/);
 
     await chooseListeningMode(page, "activities");
-    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").allTextContents(),["1. やってみよう","5. 練習しよう","6. チャレンジしよう"]);
+    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").allTextContents(),["1. やってみよう","2. 聞いてみよう","5. 練習しよう","6. チャレンジしよう"]);
     assert.equal(await page.locator(".textbook-task-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
     assert.equal(await page.locator('[data-reference-toggle="practice-1-1"]').innerText(),"參考回答例を見る");
@@ -107,7 +108,7 @@ try{
     assert.match(await page.locator(".answer-message").innerText(),/八項全部正確/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
 
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);
   }
   await page.reload();

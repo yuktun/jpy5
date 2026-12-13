@@ -248,16 +248,6 @@ html[data-theme="dark"] .focus-reader {
 .conversation-stage .verified-notice p { margin: 2px 0; }
 .conversation-stage :is(.textbook-task-card, .textbook-answer-card) textarea { background: var(--book-paper); }
 .conversation-stage :is(.focus-meaning, .focus-number) { color: var(--book-primary); }
-.conversation-stage .listening-part-nav { gap: 7px; margin-block: 10px 14px; }
-.conversation-stage .listening-part-nav a {
-  justify-content: center;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: var(--book-tint);
-  color: var(--book-primary);
-  font-weight: 700;
-}
-.conversation-stage .listening-part-nav a:hover { border-color: var(--book-primary); }
 
 .book-listening-page .source-note { padding-block: 16px; }
 .listening-track-note { color: var(--book-muted); font-size: .82rem; }
@@ -348,8 +338,6 @@ html.listening-dock-ready { --listening-dock-clearance: calc(92px + env(safe-are
   .listening-aids button:not([hidden]) { min-height: 38px; padding-inline: 11px; font-size: .82rem; }
   .conversation-stage .stage-heading { gap: 4px 10px; margin-bottom: 10px; }
   .conversation-stage .stage-heading .chip { padding: 6px 9px; }
-  .conversation-stage .listening-part-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .conversation-stage .listening-part-nav a { font-size: .88rem; }
   .conversation-stage .dialogue-row[data-speaker-tone] { gap: 6px; padding: 12px 13px 16px; }
   .book-review { width: calc(100% - 28px); }
   .book-review-intro { padding: 14px 0 10px; }

@@ -30,7 +30,7 @@ try{
  for(const n of[13,14,15,16,17,18,19,20])for(const family of['notes','reading','textbook','quiz','flashcards','vocabulary','review']){
   await p.goto(`${base}/chapter-${n}-${family}.html`);await p.waitForFunction(()=>document.querySelector('.pwa-status')?.dataset.state==='ready');
   if(family==='reading')await chooseReadingActivity(p, await p.locator('[data-reading-mode="questions"]').count() ? 'questions' : 'source');
-  if(family==='textbook')await chooseListeningMode(p, 'comprehension');
+  if(family==='textbook')await chooseListeningMode(p, 'activities');
   if(family==='quiz')await p.locator('#start-quiz').click();
   if(family==='review'&&n>=15){assert(await p.locator('#teacher-exercise .exercise-question-help').count()>0);await p.locator('#teacher-exercise [data-review-group-toggle]').click();await p.locator('#teacher-exercise .exercise-question-help > summary').first().click();assert.equal(await p.locator('#teacher-exercise .exercise-question-help[open]').count(),1);}
   else{if(family==='notes')await p.locator('.textbook-practice > summary').first().click();if(family==='review')await p.locator('.quiz13-section > summary').first().click();const h=p.locator('.exercise-question-guidance details:visible').first();assert(await h.count(),`missingofflinehelp L${n}${family}`);await h.locator('summary').click();assert(await h.evaluate(x=>x.open));}

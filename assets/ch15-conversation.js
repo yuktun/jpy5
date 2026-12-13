@@ -103,18 +103,20 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     stage.querySelector(".next-practice").onclick = () => { current = (current + 1) % data.items.length; render(); };
   }
-  function renderComprehension() {
-    stage.innerHTML = `<div class="stage-heading"><div><p class="kicker">理解練習</p><h2>內容與表現理解</h2></div><span>6 題自訂練習 ＋ 8 題課本原題</span></div><div class="reading-question-list">${data.comprehension.map((q,index) => {
+  function listeningQuestions() {
+    return JPY5ListeningPartTwo.questions(data.textbookQuestions, q => `<article class="textbook-answer-card"><span>${ruby(q.group)} · ${q.number}</span><h3>${ruby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-source:${q.id}`)||""}<label>你的答案<textarea rows="4" data-draft="${q.id}" lang="ja" placeholder="ここに入力してください">${esc(state.drafts?.[q.id]||"")}</textarea></label><button class="secondary-button" type="button" data-reference-toggle="${q.id}" data-closed-label="答案を見る / 顯示答案">答案を見る / 顯示答案</button><div class="reference-answer" data-reference="${q.id}" hidden><b>官方答案 / 課本解答</b><p>${ruby(q.answer)}</p><small>${esc(q.explain)}</small></div></article>`);
+  }
+  function renderSupplement() {
+    stage.innerHTML = `<div class="stage-heading"><h2>自訂理解練習</h2><span>${data.comprehension.length} 題</span></div><div class="reading-question-list listening-supplement">${data.comprehension.map((q,index) => {
       const selected=state.comprehensionAnswers[q.id], answered=selected!==undefined;
       return `<article class="reading-question" data-comprehension="${q.id}"><span>${q.kind} · ${String(index+1).padStart(2,"0")}</span><h3>${embeddedRuby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-app:${q.id}`)||""}<div>${q.options.map((option,i)=>`<button data-comprehension-answer="${i}" ${answered?"disabled":""} class="${answered&&i===q.answer?"correct":answered&&i===selected&&i!==q.answer?"wrong":""}">${rubyIfJapanese(option)}</button>`).join("")}</div><p class="reading-feedback">${answered?`${selected===q.answer?"答對。":"未正確。"}${embeddedRuby(q.why)}`:""}</p></article>`;
-    }).join("")}</div><section class="textbook-listen-section"><div class="section-divider"><p class="kicker">課本原題 · 2. 聞いてみよう</p><h2>課本內容・表現問題</h2><p>自由作答，不自動評分；需要時再查看官方答案。</p></div><div class="textbook-answer-grid">${data.textbookQuestions.map(q=>`<article class="textbook-answer-card"><span>${ruby(q.group)} · ${q.number}</span><h3>${ruby(q.q)}</h3>${window.JPY5ExerciseHelp?.render(`listening-source:${q.id}`)||""}<label>你的答案<textarea rows="4" data-draft="${q.id}" lang="ja" placeholder="ここに入力してください">${esc(state.drafts?.[q.id]||"")}</textarea></label><button class="secondary-button" type="button" data-reference-toggle="${q.id}" data-closed-label="答案を見る / 顯示答案">答案を見る / 顯示答案</button><div class="reference-answer" data-reference="${q.id}" hidden><b>官方答案 / 課本解答</b><p>${ruby(q.answer)}</p><small>${esc(q.explain)}</small></div></article>`).join("")}</div></section>`;
+    }).join("")}</div>`;
     stage.querySelectorAll("[data-comprehension-answer]").forEach(button => button.onclick = () => {
       const card=button.closest("[data-comprehension]"), q=data.comprehension.find(entry=>entry.id===card.dataset.comprehension), selected=Number(button.dataset.comprehensionAnswer), ok=selected===q.answer;
       state.comprehensionAnswers[q.id]=selected; state.attempts+=1;
       if(ok) delete state.comprehensionMistakes[q.id]; else state.comprehensionMistakes[q.id]=(state.comprehensionMistakes[q.id]||0)+1;
       save(); render();
     });
-    bindDraftsAndReferences();
   }
 
   function bindDraftsAndReferences() {
@@ -140,7 +142,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if(entry.tasks)return `<div class="activity-group" id="teacher-dec05-${entry.id}"><h3>${ruby(entry.exercise)}</h3><p>${ruby(entry.instruction)}</p>${teacher?.activity(entry.id,state.furigana)||""}${entry.tasks.map(renderActivityTask).join("")}</div>`;
         return renderActivityTask(entry);
       }).join("")}</section>`;
-    }).join("")}</div>${teacher?.exercise(state.furigana)||""}`;
+    }).join("")}</div>${listeningQuestions()}${teacher?.exercise(state.furigana)||""}`;
     bindDraftsAndReferences();
     stage.querySelector("[data-play-main]")?.addEventListener("click",()=>{segmentPlayer.full();});
     if(window.JPY5?.sources?.textbook)stage.querySelectorAll("[data-ch15-textbook]").forEach(link=>link.href=window.JPY5.sources.textbook);
@@ -192,9 +194,8 @@ document.addEventListener("DOMContentLoaded", () => {
     stage.querySelectorAll("[data-mastered-comprehension]").forEach(b => b.onclick = () => { delete state.comprehensionMistakes[b.dataset.masteredComprehension]; save(); render(); });
   }
   function render() {
-    const renderers = {dialogue:renderDialogue,comprehension:renderComprehension,activities:renderActivities,focus:renderFocus,cards:renderCards,choice:renderChoice,order:renderOrder,cloze:renderCloze,dictation:renderDictation,mistakes:renderMistakes};
+    const renderers = {dialogue:renderDialogue,supplement:renderSupplement,activities:renderActivities,focus:renderFocus,cards:renderCards,choice:renderChoice,order:renderOrder,cloze:renderCloze,dictation:renderDictation,mistakes:renderMistakes};
     (renderers[state.mode] || renderDialogue)();
-    if (state.mode === "comprehension") JPY5ListeningPartTwo.prepare(stage);
     study.rendered(state.mode, data.translation, state.furigana);
     stage.querySelectorAll('.conversation-options button,.sentence-build button,.word-bank button,.card-answer-label + strong,.mistake-list h3').forEach(node=>node.innerHTML=ruby(node.textContent));
     stage.querySelectorAll("[data-focus-line]").forEach(b => b.onclick = () => showFocusDetail(b.dataset.focusLine));

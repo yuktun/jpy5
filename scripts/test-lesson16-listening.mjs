@@ -37,7 +37,7 @@ try{
   await page.setViewportSize(viewport);await page.goto(`${base}/chapter-16-textbook.html`);
   if(index===0){
    assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true);
-   assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","comprehension","focus","cards","choice","order","cloze","dictation","mistakes"]);
+   assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","focus","supplement","cards","choice","order","cloze","dictation","mistakes"]);
    const migrated=await page.evaluate(()=>JSON.parse(localStorage.getItem("jpy5.chapter16.conversation")));
    assert.equal(migrated.itemSetVersion,2);assert.deepEqual(migrated.marks,{3:"correct",10:"wrong"});assert.deepEqual(migrated.mistakes,{3:2,10:3});assert.deepEqual(migrated.stars,{3:true,10:true});assert.equal(migrated.card,2);
   }else await chooseListeningMode(page, "dialogue");
@@ -48,15 +48,16 @@ try{
   await page.locator("#lesson-audio").evaluate(audio=>{audio.currentTime=35.8;audio.dispatchEvent(new Event("timeupdate"));});assert.equal(await page.locator("#lesson-audio").getAttribute("data-pause-count"),String(Number(pauseBaseline)+1));
   await page.locator(".focus-line").first().click();assert.equal(await page.locator("[data-dialog-listen]").isVisible(),true);await page.locator("[data-dialog-close]").first().click();
 
-  await chooseListeningMode(page, "comprehension");assert.equal(await page.locator("[data-comprehension]").count(),7);assert.equal(await page.locator(".textbook-answer-card").count(),8);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
+  await chooseListeningMode(page, "supplement");assert.equal(await page.locator("[data-comprehension]").count(),7);
+    await chooseListeningMode(page, "activities");assert.equal(await page.locator(".textbook-answer-card").count(),8);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
   const draft=`ハンドル ${viewport.width}`;await page.locator('[data-draft="tb-c1"]').fill(draft);await page.locator('[data-reference-toggle="tb-c1"]').click();assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案/);
 
-  await chooseListeningMode(page, "activities");assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),["1. やってみよう","4. 言ってみよう","5. 練習しよう","6. チャレンジしよう"]);assert.equal(await page.locator(".pronunciation-number-grid article").count(),4);assert.equal(await page.locator(".textbook-task-card").count(),9);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
+  await chooseListeningMode(page, "activities");assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),["1. やってみよう","2. 聞いてみよう","4. 言ってみよう","5. 練習しよう","6. チャレンジしよう"]);assert.equal(await page.locator(".pronunciation-number-grid article").count(),4);assert.equal(await page.locator(".textbook-task-card").count(),9);assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
   await page.locator('[data-draft="activity-1"]').fill(`階段 ${viewport.width}`);await page.locator("#furigana-toggle").click();assert.equal(await page.locator('[data-draft="activity-1"]').inputValue(),`階段 ${viewport.width}`);assert.equal(await page.locator(".textbook-activity-card ruby").count(),0);await page.locator("#furigana-toggle").click();assert(await page.locator(".textbook-activity-card ruby").count()>0);
 
   await chooseListeningMode(page, "cloze");assert.equal(await page.locator("[data-cloze]").count(),10);assert.equal(await page.locator("#cloze-official-answers").isHidden(),true);await page.locator("#reveal-cloze").click();assert.equal(await page.locator("#cloze-official-answers").isVisible(),true);assert.equal(await page.locator('[data-cloze="1"]').inputValue(),"");for(const item of data.items)await page.locator(`[data-cloze="${item.id}"]`).fill(item.jp);await page.locator("#check-cloze").click();assert.equal(await page.locator(".cloze-blank input.correct").count(),10);assert.match(await page.locator(".answer-message").innerText(),/全部句子正確/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
-  await chooseListeningMode(page, "comprehension");assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);await page.reload();assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);await chooseListeningMode(page, "activities");assert.equal(await page.locator('[data-draft="activity-1"]').inputValue(),`階段 ${viewport.width}`);
+  await chooseListeningMode(page, "activities");assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);await page.reload();assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);await chooseListeningMode(page, "activities");assert.equal(await page.locator('[data-draft="activity-1"]').inputValue(),`階段 ${viewport.width}`);
  }
  assert.deepEqual(errors,[],errors.join("\n"));console.log("Lesson 16 listening checks passed: 10 verified targets, safe migration, replay cancellation, textbook questions/activities, saved drafts, furigana, cloze scoring, and responsive layouts.");
 }finally{await browser.close();await new Promise(done=>server.close(done));}

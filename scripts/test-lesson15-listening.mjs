@@ -50,7 +50,7 @@ try{
     await page.goto(`${base}/chapter-15-textbook.html`);
     if(index===0){
       assert.equal(await page.locator('[data-mode="dialogue"]').evaluate(button=>button.classList.contains("active")),true,"complete dialogue is not the default");
-      assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","comprehension","focus","cards","choice","order","cloze","dictation","mistakes"]);
+      assert.deepEqual(await page.locator(".listening-modes [data-mode]").evaluateAll(nodes=>nodes.map(node=>node.dataset.mode)),["dialogue","activities","focus","supplement","cards","choice","order","cloze","dictation","mistakes"]);
     }else await chooseListeningMode(page, "dialogue");
     assert.equal(await page.locator(".focus-line").count(),8);
     assert.equal(await page.locator('.dialogue-row [data-listen]').count(),8);
@@ -66,8 +66,9 @@ try{
     assert.equal(await page.locator("[data-dialog-listen]").isVisible(),true);
     await page.locator("[data-dialog-close]").first().click();
 
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "supplement");
     assert.equal(await page.locator("[data-comprehension]").count(),6);
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator(".textbook-answer-card").count(),8);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
     const draft=`会社について ${viewport.width}`;
@@ -76,7 +77,7 @@ try{
     assert.match(await page.locator('[data-reference="tb-c1"] b').innerText(),/官方答案 \/ 課本解答/);
 
     await chooseListeningMode(page, "activities");
-    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),["1. やってみよう","4. 言ってみよう","5. 練習しよう","6. チャレンジしよう"]);
+    assert.deepEqual(await page.locator(".textbook-activity-card>header h2").evaluateAll(nodes=>nodes.map(node=>{const copy=node.cloneNode(true);copy.querySelectorAll("rt").forEach(rt=>rt.remove());return copy.textContent})),["1. やってみよう","2. 聞いてみよう","4. 言ってみよう","5. 練習しよう","6. チャレンジしよう"]);
     assert.equal(await page.locator(".pronunciation-number-grid article").count(),4);
     assert.equal(await page.locator(".textbook-task-card").count(),7);
     assert.equal(await page.locator(".reference-answer:not([hidden])").count(),0);
@@ -102,7 +103,7 @@ try{
     assert.match(await page.locator(".answer-message").innerText(),/全部句子正確/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,`horizontal overflow at ${viewport.width}px`);
 
-    await chooseListeningMode(page, "comprehension");
+    await chooseListeningMode(page, "activities");
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);
     await page.reload();
     assert.equal(await page.locator('[data-draft="tb-c1"]').inputValue(),draft);

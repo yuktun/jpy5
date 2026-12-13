@@ -87,6 +87,7 @@ try {
       await toggle.click();
       assert(await list.isVisible());
       assert.equal(await card.isVisible(), !mobile);
+      assert(await search.evaluate(input => document.activeElement !== input), 'Opening the list must not focus search');
       await search.fill(lesson === 15 ? '落とす' : '生');
       const query = await search.inputValue();
       if (lesson === 15) await screenshots(page, label, 'vocabulary-list');

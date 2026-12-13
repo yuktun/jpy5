@@ -62,6 +62,34 @@ try {
       }
       assert.equal(await practice.locator("[data-reader-quiz]").count(), 0);
       assert(await practice.locator('textarea').count() > 0, 'Textbook activities load first');
+      if ([14, 15, 18].includes(lesson)) {
+        const rows = practice.locator('.ch14-truth-list article');
+        assert(await rows.count() > 0);
+        assert(await rows.evaluateAll(nodes => nodes.every(row => {
+          const [left, right] = [...row.querySelectorAll('button')].map(el => el.getBoundingClientRect());
+          const help = row.querySelector('.exercise-question-guidance');
+          return left.height >= 44 && left.width >= 44 && left.top === right.top &&
+            Math.abs(left.width - right.width) < 1 && left.top >= row.querySelector('p').getBoundingClientRect().bottom &&
+            (!help || help.getBoundingClientRect().top >= left.bottom);
+        })), 'Choice buttons need a full row between question and explanation');
+        await rows.first().locator('button').first().click();
+        assert.equal(await rows.first().locator('button.selected').count(), 1);
+      }
+      await chooseReadingActivity(page, 'find');
+      for (const theme of ['dark', 'light']) {
+        const contrast = await practice.locator('.find-prompt').evaluate((box, theme) => {
+          document.documentElement.dataset.theme = theme;
+          const luminance = color => color.match(/\d+/g).slice(0, 3).map(value => value / 255)
+            .map(c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4)
+            .reduce((sum, c, i) => sum + c * [.2126, .7152, .0722][i], .05);
+          const bg = luminance(getComputedStyle(box).backgroundColor);
+          return Array.from(box.querySelectorAll(':scope > h3, :scope > p, .exercise-source-page, a'), node => {
+            const fg = luminance(getComputedStyle(node).color);
+            return Math.max(fg / bg, bg / fg);
+          });
+        }, theme);
+        assert(contrast.length >= 2 && Math.min(...contrast) >= 4.5, 'Find question and source contrast in ' + theme);
+      }
       await chooseReadingActivity(page, 'quiz');
       assert.equal(await practice.locator("[data-reader-quiz]").count(), 1);
       assert.equal(await practice.locator("[data-reader-quiz] fieldset legend").count(), 1);

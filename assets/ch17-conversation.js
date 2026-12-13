@@ -34,9 +34,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   const help=key=>window.JPY5ExerciseHelp.render(key);
   function comprehensionCard(item,noteType,noteKey){const attr=noteType==="prompt"?"data-prompt-note":"data-expression-note",notes=noteType==="prompt"?state.promptNotes:state.expressionNotes;return `<article class="textbook-answer-card"><span>${esc(item.number)}</span><h3>${ruby(item.jp||item.q)}</h3>${help("listening-source:"+item.id)}<label>自己的聆聽筆記<textarea rows="3" ${attr}="${esc(noteKey)}">${esc(notes[noteKey]||"")}</textarea></label>${answerToggle(item.id)}<p>${ruby(item.answer)}</p></div></article>`}
   function comprehension(){
-    const content=`<section class="textbook-listen-section"><div class="section-divider"><p class="kicker">課本原題</p><h2>2. 聞いてみよう</h2><p>1）内容を聞き取りましょう。</p></div><div class="textbook-answer-grid">${data.sourcePrompts.map(item=>comprehensionCard(item,"prompt",item.id)).join("")}</div></section>`;
+    const content=`<section class="textbook-listen-section"><div class="textbook-answer-grid">${data.sourcePrompts.map(item=>comprehensionCard(item,"prompt",item.id)).join("")}</div></section>`;
     const expressionGroups=data.expressionExercises.map((group,groupIndex)=>`<section class="activity-group"><h3>${ruby(group.prompt)}</h3><div class="textbook-answer-grid">${group.items.map((item,itemIndex)=>comprehensionCard(item,"expression",`${groupIndex}-${itemIndex}`)).join("")}</div></section>`).join("");
-    return heading("理解練習","2. 聞いてみよう","4 個內容問題 · 2 組表現問題")+`<div class="textbook-no-grade"><strong>先聽、再寫、最後揭示</strong><p>答案預設隱藏；顯示答案不會改寫你的筆記。</p></div>${content}<section class="textbook-listen-section"><div class="section-divider"><p class="kicker">課本原題</p><h2>2）表現を聞き取りましょう。</h2></div>${expressionGroups}</section>`;
+    return `${content}<section class="textbook-listen-section">${expressionGroups}</section>`;
   }
   function activityTask(item){
     const sub=item.subprompts?.length?`<div class="ch17-speaking-subprompts">${item.subprompts.map(prompt=>`<p>${ruby(prompt)}</p>`).join("")}</div>`:"";
@@ -51,13 +51,13 @@ document.addEventListener("DOMContentLoaded",()=>{
       if(section.groups)body=section.groups.map(group=>`<section class="activity-group"><h3>${ruby(group.title)}</h3><div class="textbook-example"><b>課本例</b><p>${lines(group.example)}</p></div>${group.tasks.map(activityTask).join("")}</section>`).join("");
       return `<section class="textbook-activity-card"><header><span>${esc(section.label)}</span><h2>${ruby(section.section)}</h2></header>${body}</section>`;
     }).join("");
-    return heading("課本活動","1・4・5・6","自由口說 · 不作嚴格評分")+`<div class="textbook-activity-list">${sections}</div>`;
+    return `<div class="textbook-activity-list">${sections}</div>${comprehension()}`;
   }
   function focus(){return heading("重點句子","九個已核實表現","官方音訊單句重播")+`<div class="focus-grid">${data.listeningTargets.map(target=>`<article class="focus-card"><span>${target.id} · ${ruby(target.speaker)}</span><h3>${ruby(target.answer)}</h3><p>${ruby(target.context)}</p><button class="listen-button" type="button" data-listen-target="${target.id}">▶ 播放這句</button><small>${target.start.toFixed(2)}–${target.end.toFixed(2)} 秒</small></article>`).join("")}</div>`}
   const normalize=value=>String(value||"").normalize("NFKC").toLowerCase().replace(/[\s、。！？!?・,.]/g,"");
   function blanks(){return heading("會話填寫","3. もう一度聞こう",`${Object.values(state.drafts).filter(value=>String(value).trim()).length}/9 已寫答案`)+`<div class="textbook-no-grade"><strong>九個空欄均已核實</strong><p>可寬鬆核對或揭示課本答案；揭示不會覆寫輸入。</p></div><div class="listening-draft-list">${data.listeningTargets.map(target=>`<article class="practice-panel"><span>空欄 ${target.id} · ${ruby(target.speaker)}</span><h3>${ruby(target.context)}</h3>${help("listening:"+target.id)}<label>我的答案<input type="text" lang="ja" autocomplete="off" data-blank-draft="${target.id}" value="${esc(state.drafts[target.id]||"")}"></label><div class="ch17-blank-actions"><button class="secondary-button" type="button" data-check-blank="${target.id}">核對</button><button class="secondary-button" type="button" data-answer-toggle="blank-${target.id}" aria-expanded="false">答案を見る / 顯示答案</button><button class="listen-button" type="button" data-listen-target="${target.id}">▶ 播放這句</button></div><p class="blank-feedback" data-blank-feedback="${target.id}"></p><div class="reference-answer" data-answer-panel="blank-${target.id}" hidden><b>課本官方答案 / 課本解答</b><p>${ruby(target.answer)}</p></div></article>`).join("")}</div>`}
   function guide(){return heading("LISTENING GUIDE","完成版練習方法","課本・解答冊・官方音訊已核實")+`<div class="review-path listening-guide"><article><b>01</b><div><span>完整會話</span><h2>先聽人物與場景</h2><p>保留29句完整會話作為第一個、預設模式。</p></div></article><article><b>02</b><div><span>精聽九句</span><h2>逐段重播答案表現</h2><p>每次只播放標記的原空欄範圍。</p></div></article><article><b>03</b><div><span>課本問題</span><h2>先寫自己的理解</h2><p>揭示官方答案不會覆寫筆記。</p></div></article><article><b>04</b><div><span>口說延伸</span><h2>依對象改變說話方式</h2><p>完成課本1・4・5・6活動，開放題不作嚴格評分。</p></div></article></div><p class="source-status-line verified-source-line"><b>核實狀態：</b>九個答案及其官方音訊重播區間均已逐項整理；非官方教學例另有明確標示。</p>`}
-  const renderers={dialogue,comprehension,activities,focus,blanks,guide};
+  const renderers={dialogue,activities,focus,blanks,guide};
 
   function cancelReplay(){segmentPlayer.cancel(true)}
   function playTarget(id){
@@ -73,7 +73,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     stage.querySelectorAll("[data-answer-toggle]").forEach(button=>button.onclick=()=>{const panel=stage.querySelector(`[data-answer-panel="${button.dataset.answerToggle}"]`);panel.hidden=!panel.hidden;button.setAttribute("aria-expanded",String(!panel.hidden));button.textContent=panel.hidden?"答案を見る / 顯示答案":"答案を隠す / 隱藏答案"});
     stage.querySelectorAll("[data-check-blank]").forEach(button=>button.onclick=()=>{const target=data.listeningTargets.find(item=>item.id===Number(button.dataset.checkBlank)),value=state.drafts[target.id]||"",accepted=[target.answer,...(target.variants||[])].map(normalize),feedback=stage.querySelector(`[data-blank-feedback="${target.id}"]`);feedback.textContent=!normalize(value)?"請先寫下聽到的內容。":accepted.includes(normalize(value))?"與課本答案一致。":"再聽一次，或顯示答案作比較。";feedback.className=`blank-feedback ${accepted.includes(normalize(value))?"correct":""}`});
   }
-  function render(){stage.innerHTML=(renderers[state.mode]||dialogue)();if(state.mode==="comprehension")JPY5ListeningPartTwo.prepare(stage);study.rendered(state.mode, data.translation, state.furigana);bind()}
+  function render(){stage.innerHTML=(renderers[state.mode]||dialogue)();study.rendered(state.mode, data.translation, state.furigana);bind()}
   document.querySelectorAll("[data-mode]").forEach(button=>button.onclick=()=>{state.mode=button.dataset.mode;save();render()});
   document.querySelector("#furigana-toggle").onclick=event=>{state.furigana=!state.furigana;save();render()};
   document.querySelector("#reset-conversation").onclick=()=>{if(confirm("只清除第 17 課聆聽筆記及本頁設定？")){cancelReplay();state=fresh();JPY5.remove("conversation");render();updateSummary()}};
