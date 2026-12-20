@@ -1,8 +1,11 @@
 // Lesson 19 ruby and target highlighting, audited against g_2_19.pdf pp. 1–3.
-// Only readings printed in the source handout are included. Source sentences stay unchanged.
+// Supplemental readings are included alongside those in the handout.
 (() => {
   const escape=window.JPY5GrammarRuby.escape;
   const readings={
+  "並ば": "ならば", "人": "ひと", "代": "だい", "佐藤": "さとう", "入場券": "にゅうじょうけん",
+  "多い": "おおい", "女性": "じょせい", "学んで": "まなんで", "手に入れる": "てにいれる", "日": "ひ",
+  "暮らす": "くらす", "朝早く": "あさはやく", "行く": "いく", "言え": "いえ", "辞書形": "じしょけい",
     研究報告:"けんきゅうほうこく",調査:"ちょうさ",行った:"おこなった",結果:"けっか",
     奨学金:"しょうがくきん",発展途上国:"はってんとじょうこく",留学生:"りゅうがくせい",対象:"たいしょう",奨学生:"しょうがくせい",募集:"ぼしゅう",
     本社:"ほんしゃ",新製品:"しんせいひん",年寄り:"としより",上:"うえ",研究:"けんきゅう",開発:"かいはつ",

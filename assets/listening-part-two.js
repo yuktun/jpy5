@@ -15,18 +15,22 @@ window.JPY5ListeningPartTwo = (() => {
     return element;
   }
 
-  function prepare(stage, initialPart) {
+  function prepare(stage, initialPart, furigana) {
+    const readings = { 聞: "き", 内容: "ないよう", 表現: "ひょうげん", 取: "と", 言: "い" };
+    const instruction = text => furigana ? text.replace(/聞|内容|表現|取|言/g,
+      word => "<ruby>" + word + "<rt>" + readings[word] + "</rt></ruby>") : text;
     const list = stage.querySelector(".textbook-activity-list");
     const sections = [...stage.querySelectorAll(".textbook-listen-section")];
     const second = make("section", "textbook-activity-card listening-questions");
-    second.innerHTML = '<header class="listening-part-two-heading"><h2 lang="ja">2. 聞いてみよう</h2></header>';
+    second.innerHTML = '<header class="listening-part-two-heading"><h2 lang="ja">' + instruction("2. 聞いてみよう") + '</h2></header>';
     const labels = ["內容理解", "表現理解"];
     sections.forEach((group, i) => {
       group.id = `listening-part-${i + 1}`;
       group.setAttribute("aria-labelledby", group.id + "-title");
       const heading = make("h3", "listening-group-title", `${i + 1}）${labels[i]}`);
       heading.id = group.id + "-title";
-      const prompt = make("p", "listening-instruction", i ? "表現を聞き取りましょう。どう言いましたか。" : "内容を聞き取りましょう。");
+      const prompt = make("p", "listening-instruction");
+      prompt.innerHTML = instruction(i ? "表現を聞き取りましょう。どう言いましたか。" : "内容を聞き取りましょう。");
       prompt.lang = "ja";
       group.prepend(heading, prompt);
       second.append(group);

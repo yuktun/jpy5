@@ -37,7 +37,7 @@ const frontText = item => state.direction === "normal" ? item.kana : visibleJapa
 const backTitle = item => state.direction === "normal" ? visibleJapanese(item) : item.kana;
 const frontLabel = () => state.direction === "normal" ? "平假名／片假名" : "漢字／外語原寫";
 const sectionLabel = item => sections[item.section]?.label || "第 19 課";
-function scriptLabel(item) { if (item.original) return "英文／外語原寫"; return item.written !== item.kana ? "漢字表記" : "日文表記"; }
+function scriptLabel(item) { if (item.original) return "英文／外語原寫"; return visibleJapanese(item) !== item.kana ? "漢字表記" : "日文表記"; }
 
 function updateStats() {
   const right = Object.values(state.results).filter(value => value === "right").length;

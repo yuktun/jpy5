@@ -2,6 +2,7 @@
   const exercise = document.getElementById('grammar-dictogloss');
   if (!exercise) return;
 
+  const japanese = window.JPY5_TEXTBOOK_EXERCISES.jp;
   const passage = [
     '雑誌で、{1}人を見て、自分もそうなりたいと思った人は少なくない{2}。',
     '{3}、「人生で{4}何だろうか」と考えたことはありませんか。この問いは、社会人が{5}悩むテーマです。',
@@ -40,8 +41,8 @@
     for (const part of line.split(/(\{\d+\})/)) {
       const match = part.match(/^\{(\d+)\}$/);
       if (!match) {
-        prompt.append(part);
-        completed.append(part);
+        prompt.insertAdjacentHTML('beforeend', japanese(part));
+        completed.insertAdjacentHTML('beforeend', japanese(part));
         continue;
       }
       const number = Number(match[1]);
@@ -69,7 +70,7 @@
       prompt.append(label);
 
       const answer = document.createElement('strong');
-      answer.textContent = answers[index][0];
+      answer.innerHTML = japanese(answers[index][0]);
       completed.append(answer);
     }
     prompts.append(prompt);
@@ -77,7 +78,7 @@
   }
   for (const [answer, pattern] of answers) {
     const item = document.createElement('li');
-    item.textContent = `${answer}（${pattern}）`;
+    item.innerHTML = japanese(`${answer}（${pattern}）`);
     patterns.append(item);
   }
 })();

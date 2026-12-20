@@ -64,7 +64,11 @@ try {
     await chooseReadingActivity(page, "questions");
     assert.equal(await page.locator("#reading-practice-stage .reading-stage-head h2").innerText(), "課本「読む・書く」原題");
     assert.equal(await page.locator(".textbook-activity-group").count(), 4);
-    assert.deepEqual(await page.locator(".textbook-activity-heading h2").allTextContents(), ["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
+    assert.deepEqual(await page.locator(".textbook-activity-heading h2").evaluateAll(headings => headings.map(heading => {
+      const copy = heading.cloneNode(true);
+      copy.querySelectorAll("rt").forEach(rt => rt.remove());
+      return copy.textContent;
+    })), ["1. 考えてみよう","3. 確かめよう","4. 考えよう・話そう","5. チャレンジしよう"]);
     assert.equal(await page.locator(".textbook-exercise").count(), 4);
     assert.equal(await page.locator(".textbook-activity-card").count(), 6);
     assert.equal(await page.locator(".textbook-answer:not([hidden])").count(), 0, "answers must start hidden");

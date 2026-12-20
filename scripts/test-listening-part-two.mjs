@@ -88,7 +88,11 @@ try {
       assert.equal(await page.locator('[data-mode="comprehension"]').count(), 0);
       assert.equal(await page.locator('[data-mode="supplement"]').count(), lesson <= 16 ? 1 : 0);
       assert.deepEqual(await page.locator('.listening-index a[lang="ja"]').evaluateAll(nodes => nodes.map(x => Number(x.textContent[0]))), lesson < 15 ? [1,2,5,6] : [1,2,4,5,6]);
-      assert.match(await page.locator('.listening-part-two-heading h2').innerText(),/2\. 聞いてみよう/);
+      assert.match(await page.locator('.listening-part-two-heading h2').evaluate(heading => {
+        const copy = heading.cloneNode(true);
+        copy.querySelectorAll('rt').forEach(rt => rt.remove());
+        return copy.textContent;
+      }),/2\. 聞いてみよう/);
       assert.equal(await page.locator('.listening-index-part').count(),2);
       assert.equal(await page.locator('.reference-answer:not([hidden]):not(.textbook-example *)').count(),0);
       for (let part=1; part<=2; part++) {

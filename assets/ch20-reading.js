@@ -40,8 +40,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const lines=text=>ruby(text).replace(/\n/g,"<br>");
   function shell(title,subtitle,body){return `<div class="reading-stage-head"><div><p class="kicker">第 20 課</p><h2>${title}</h2>${subtitle?`<p>${subtitle}</p>`:""}</div></div>${body}`}
   const help=id=>window.JPY5ExerciseHelp?.render(`reading:${id}`)||"";
-  const questionText=q=>esc(q.q);
-  const optionText=(q,option)=>esc(option);
+  const questionText=q=>ruby(q.q);
+  const optionText=(q,option)=>ruby(option);
   function originalPassage(){
     return shell(ruby(data.title),`閱讀〈${ruby(data.title)}〉：${data.paragraphs.length} 段視覺核對原文。`,`<article class="reading-paper" style="--reading-size:${[.98,1.1,1.24][state.font]}rem"><div class="reading-badge">第20課</div>${data.paragraphs.map(p=>`<p data-paragraph="${p.id}">${ruby(p.jp)}</p>`).join("")}<footer>（${ruby(data.author)}）</footer></article>`);
   }
@@ -54,7 +54,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function findAnswers(){
     const task=data.find[findIndex%data.find.length];
-    return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${esc(task.q)}</h3>${help(`find-${findIndex%data.find.length}`)}<p>${esc(task.hint)}</p></article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`);
+    return shell("原文找答案",`問題 ${findIndex+1}/${data.find.length} · 點選包含答案的段落。`,`<article class="find-prompt"><h3>${ruby(task.q)}</h3>${help(`find-${findIndex%data.find.length}`)}<p>${esc(task.hint)}</p></article><div class="find-passages">${data.paragraphs.map(p=>`<button data-find="${p.id}"><span>段落 0${p.id}</span>${ruby(p.jp)}</button>`).join("")}</div><p class="find-feedback"></p><button class="primary-button find-next" hidden>下一題 →</button>`);
   }
   function vocab(){
     const [jp,zh]=data.vocab[state.vocabIndex%data.vocab.length];

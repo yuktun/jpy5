@@ -675,7 +675,7 @@ window.JPY5_VOCABULARY = {
     },
     {
       "id": 48,
-      "kana": "しんにゅうふいん",
+      "kana": "しんにゅうぶいん",
       "written": "新入部員",
       "meaning": "新成員、新隊員",
       "type": "名詞",

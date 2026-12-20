@@ -1,8 +1,11 @@
 // Lesson 20 ruby and target highlighting, audited against g_2_20.pdf pp. 1–5.
-// Only readings printed in the source handout are included. Source sentences stay unchanged.
+// Supplemental readings are included alongside those in the handout.
 (() => {
   const escape=window.JPY5GrammarRuby.escape;
   const readings={
+  "万": "まん", "以来": "いらい", "別れ": "わかれ", "寝込ん": "ねこん", "引っ越し": "ひっこし",
+  "思い": "おもい", "来ない": "こない", "歌": "うた", "生まれ": "うまれ", "行って": "いって",
+  "言われ": "いわれ", "辞書形": "じしょけい", "違い": "ちがい", "開け": "あけ", "鳴っ": "なっ",
     彼:"かれ",先生:"せんせい",基礎:"きそ",学んだ:"まなんだ",指導:"しどう",生徒:"せいと",伸び伸び:"のびのび",自分:"じぶん",作品:"さくひん",作り出して:"つくりだして",
     各国:"かっこく",選挙監視団:"せんきょかんしだん",監視:"かんし",建国以来初:"けんこくいらいはつ",民主的:"みんしゅてき",選挙:"せんきょ",行われた:"おこなわれた",
     公園:"こうえん",野良猫:"のらねこ",餌:"えさ",女性:"じょせい",誰:"だれ",願って:"ねがって",久美子:"くみこ",思って:"おもって",身内:"みうち",人:"ひと",言って:"いって",恐らく:"おそらく",本当:"ほんとう",

@@ -498,7 +498,7 @@ window.JPY5GrammarRuby = (() => {
   ],
   [
     "ジョンさんはお母さんが日本人ですから、日本語が上手なわけです。",
-    "ジョンさんはお<ruby>母<rt>はは</rt></ruby>さんが<ruby>日本人<rt>にほんにん</rt></ruby>ですから、<ruby>日本語<rt>にほんご</rt></ruby>が<ruby>上手<rt>じょうず</rt></ruby>なわけです。"
+    "ジョンさんはお<ruby>母<rt>かあ</rt></ruby>さんが<ruby>日本人<rt>にほんじん</rt></ruby>ですから、<ruby>日本語<rt>にほんご</rt></ruby>が<ruby>上手<rt>じょうず</rt></ruby>なわけです。"
   ],
   [
     "暗いわけだ。蛍光灯が1本切れている。",

@@ -51,7 +51,14 @@ try{
       assert.equal(await dialog.locator('[data-lesson-focus]').textContent(),extra.lessonFocus);
       assert.equal(await dialog.locator('[data-prior-learning]').textContent(),extra.priorLearning);
       assert.equal(await dialog.locator('[data-grammar-extra-provenance]').count(),1);
-      assert.deepEqual(await dialog.locator('.grammar-extra-examples article p[lang="ja"]').allTextContents(),extra.examples.map(e=>e[0]));
+      assert.deepEqual(await dialog.locator('.grammar-extra-examples article p[lang="ja"]').evaluateAll(lines => lines.map(line => {
+        const copy = line.cloneNode(true);
+        copy.querySelectorAll('rt').forEach(rt => rt.remove());
+        const base = copy.textContent;
+        copy.querySelectorAll('ruby').forEach(ruby => ruby.remove());
+        if (/[一-龯々]/u.test(copy.textContent)) throw new Error('Unannotated kanji in ' + copy.textContent);
+        return base;
+      })),extra.examples.map(e=>e[0]));
       assert.deepEqual(await dialog.locator('.grammar-extra-examples article p:not([lang])').allTextContents(),extra.examples.map(e=>e[1]));
       assert.equal(await dialog.locator('.grammar-extra-table tbody tr').count(),extra.comparison.rows.length);
       assert.deepEqual(await dialog.locator('.grammar-extra-table tbody tr').evaluateAll(rows =>

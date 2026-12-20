@@ -255,7 +255,7 @@ window.JPY5_VOCABULARY = {
     },
     {
       "id": 18,
-      "kana": "マックスPSD",
+      "kana": "マックスピーエスディー",
       "written": "マックスPSD",
       "meaning": "MAX PSD（鉛筆削的型號）",
       "type": "名詞",

@@ -310,7 +310,7 @@
           disposeContents?.();
           disposeContents = null;
           if (mode === "activities") {
-            disposeContents = JPY5ListeningPartTwo.prepare(stage, section);
+            disposeContents = JPY5ListeningPartTwo.prepare(stage, section, furigana);
             section = null;
           }
           updateAids(mode, furigana);

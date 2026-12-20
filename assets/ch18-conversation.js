@@ -20,7 +20,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     for(const match of String(text).matchAll(pattern)){output+=esc(String(text).slice(last,match.index));const word=match[0],reading=map.get(word);output+=kanjiRun.test(word)?`<ruby>${esc(word)}<rt>${esc(reading)}</rt></ruby>`:esc(word);last=match.index+word.length}
     return output+esc(String(text).slice(last));
   }
-  const lines=text=>ruby(text).replace(/\n/g,"<br>"),save=()=>{JPY5.write("conversation",state);updateSummary()};
+  const lines=text=>String(text).split(/(課本(?:圖示|第\d+頁))/g).map(part=>part.startsWith("課本")?esc(part):ruby(part)).join("").replace(/\n/g,"<br>"),save=()=>{JPY5.write("conversation",state);updateSummary()};
   function updateSummary(){document.querySelector("#saved-draft-count").textContent=Object.values(state.drafts).filter(value=>String(value).trim()).length;document.querySelector("#listen-count").textContent=state.listenCount||0}
   function heading(kicker,title,status){return `<div class="stage-heading"><div><p class="kicker">${esc(kicker)}</p><h2>${ruby(title)}</h2></div><span>${esc(status)}</span></div>`}
   const circled="①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬";

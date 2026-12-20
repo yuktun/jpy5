@@ -75,3 +75,14 @@ Object.assign(window.JPY5_READING.furigana,{"考えてみよう":"かんがえ�
 // Book wording: ご存じ, with person-reading 方 (かた).
 Object.assign(window.JPY5_READING.furigana,{"ご存じの方":"ごぞんじのかた","多い":"おおい"});
 Object.assign(window.JPY5_READING.furiganaSegments,{"ご存じの方":[["ご"],["存","ぞん"],["じの"],["方","かた"]]});
+
+// Supplemental readings for Japanese study text.
+Object.assign(window.JPY5_READING.furigana, {
+  "一番": "いちばん", "主要": "しゅよう", "人": "ひと", "人物": "じんぶつ", "人間": "にんげん",
+  "今": "いま", "仲間": "なかま", "似": "に", "作品名": "さくひんめい", "例": "れい",
+  "例え": "たとえ", "出": "で", "別": "べつ", "前": "まえ", "助": "たす",
+  "動": "うご", "強": "つよ", "役": "やく", "挙": "あ", "支": "ささ",
+  "気持": "きも", "目立": "めだ", "社会": "しゃかい", "立": "た", "自分": "じぶん",
+  "見": "み", "言": "い", "誰": "だれ", "近": "ちか", "違": "ちが",
+  "選手": "せんしゅ", "重要": "じゅうよう", "高": "たか"
+});

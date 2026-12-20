@@ -22,6 +22,11 @@ for(const lesson of [13,14]){
    assert.deepEqual(JSON.parse(JSON.stringify(a.questions)),JSON.parse(JSON.stringify(b.questions)));
   }else {
    if(lesson===14)b.furiganaSegments["聞き取り"]=[["聞","き"],["き"],["取","と"],["り"]];
+   // Additional readings are allowed. Every existing entry and all other fields must match.
+   for(const key of ['furigana','furiganaSegments']){
+    for(const [word,value] of Object.entries(b[key])) assert.equal(JSON.stringify(a[key][word]),JSON.stringify(value),word);
+    delete a[key];delete b[key];
+   }
    assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));
   }
  }
