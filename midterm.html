@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#F8F7F3">
+    <title>期中考溫習｜日本語 Year 5</title>
+    <link rel="icon" href="assets/app-icon.png">
+    <link rel="apple-touch-icon" href="assets/app-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="stylesheet" href="assets/styles.css?v=32">
+    <link rel="stylesheet" href="assets/site-navigation.css?v=3">
+    <link rel="stylesheet" href="assets/study-design.css?v=1">
+    <link rel="stylesheet" href="assets/midterm.css?v=3">
+    <link rel="stylesheet" href="assets/midterm-focus.css">
+    <script src="assets/common.js?v=5" defer></script>
+    <script src="assets/pwa.js?v=5" defer></script>
+    <script src="assets/site-utilities.js?v=2" defer></script>
+    <script src="assets/analytics.js" defer></script>
+    <script src="assets/midterm-priority.js" defer></script>
+    <script src="assets/midterm-wide.js" defer></script>
+    <script type="module" src="assets/midterm.mjs"></script>
+  </head>
+  <body class="book-editorial midterm-page">
+    <header class="site-header">
+      <a class="brand" href="index.html" aria-label="日本語 Year 5 首頁"><span class="brand-mark" aria-hidden="true">五</span><span>日本語 <b>Year 5</b></span></a>
+      <nav class="site-nav" aria-label="網站導覽">
+        <a href="index.html">首頁</a><a href="index.html#lessons">課程</a><a href="midterm.html" aria-current="page">期中溫習</a>
+      </nav>
+      <details class="site-utilities">
+        <summary>工具</summary>
+        <div class="site-utility-panel">
+          <label class="theme-control">主題<select data-theme-select aria-label="頁面主題"><option value="auto">自動</option><option value="light">光亮</option><option value="dark">深色</option></select></label>
+          <div data-offline-slot></div>
+        </div>
+      </details>
+    </header>
+    <main class="midterm-main">
+      <div class="mt-title">
+        <div>
+          <h1>期中考溫習</h1>
+          <p>第 13–16 課</p>
+        </div>
+      </div>
+      <div id="midterm-review"><p>正在載入全卷題目…</p></div>
+      <div id="midterm-advanced" hidden>
+        <div class="mt-toolbar mt-advanced-header">
+          <button type="button" class="mt-button" data-view="review">← 返回專項練習</button>
+          <button type="button" class="mt-button" data-view="history">溫習紀錄</button>
+        </div>
+        <div id="midterm-app"></div>
+        <p id="midterm-storage" class="mt-storage" role="status">作答及紀錄儲存在本機瀏覽器。</p>
+      </div>
+      <noscript>請開啟 JavaScript 以使用溫習功能。</noscript>
+    </main>
+    <footer>日本語 Year 5</footer>
+  </body>
+</html>

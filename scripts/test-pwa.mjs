@@ -45,7 +45,9 @@ for (const page of pages) {
   assert.match(html, /class="[^"]*site-utilities[^"]*">[\s\S]*?<div data-offline-slot><\/div>/, `${page} must render the tools offline slot in HTML`);
   assert(assetMatches.includes(page), `${page} is missing from the offline inventory`);
 }
-assert.equal(pages.length, 111, "unexpected page count; review the offline inventory");
+assert.equal(pages.length, 112, "unexpected page count; review the offline inventory");
+assert(assetMatches.includes("midterm.html"), "midterm review must be available offline");
+assert.match(home, /href="midterm\.html"/, "homepage must link to midterm review");
 assert.equal(manifest.scope, "/jpy5/");
 assert.equal(manifest.start_url, "/jpy5/");
 assert(assetMatches.includes("assets/study-design.css"));
