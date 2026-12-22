@@ -134,10 +134,24 @@ try{
       assert.equal(await answers.locator('li:visible').count(),0);
       await answers.locator('summary').press('Enter');
       assert.equal(await answers.locator('li:visible').count(),11);
-      assert.match(await answers.locator('[data-dictogloss-transcript]').innerText(),/悩みはなくならないわけです/);
+      const transcript = await answers.locator('[data-dictogloss-transcript]').evaluate(element => {
+        const copy = element.cloneNode(true);
+        copy.querySelectorAll('rt').forEach(reading => reading.remove());
+        return copy.textContent;
+      });
+      assert.match(transcript,/悩みはなくならないわけです/);
       await page.reload();
       assert.equal(await dictogloss.getByRole('textbox',{name:'第 1 空'}).inputValue(),'楽しげに生きている');
       assert.equal(await answers.locator('li:visible').count(),0);
+    }
+    if(lesson==='15'){
+      assert.equal(await page.locator('[data-classroom-examples] li').count(),28);
+      assert.equal(await page.locator('.l15-december-note').count(),8);
+      assert.equal(await page.locator('.l15-class-answer').count(),9);
+      const warmup=page.locator('#teacher-december-wakedehanai');
+      await warmup.locator(':scope > summary').click();
+      await warmup.locator('.l15-class-answer summary').first().click();
+      assert.match(await warmup.locator('.l15-class-answer[open]').innerText(),/必ずしも ／ 幸せな/);
     }
     await retained(page);await page.close();console.log(`Lesson ${lesson}: ${groups} groups/${items} items rendered from package on cold offline navigation; first/last answers and saved progress passed.`);
   }
