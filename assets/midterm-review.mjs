@@ -1,4 +1,5 @@
 import { buildPaper, paperTypes } from "./midterm-paper.mjs";
+import { shuffle } from "./midterm-engine.mjs";
 import { createMidtermFocus } from "./midterm-focus.mjs";
 import { createMidtermQuick } from "./midterm-quick.mjs";
 
@@ -122,15 +123,33 @@ function readStorage() {
 }
 
 export function createMidtermReview(root, { groups, wideGroups = [], cards, onAdvanced }) {
+  // This review restores its own paper anchor; browser restoration can otherwise
+  // overwrite it with the scroll position of the flashcard tab on reload.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   const rows = buildPaper(groups,wideGroups);
-  const groupById = new Map(groups.map(group => [group.id,group]));
   const stored = readStorage();
   const scopeRows = { all: rows, quiz: rows.filter(row => row.section === "quiz") };
   const sectionRows = Object.fromEntries(Object.entries(scopeRows).map(([scope,set]) => [scope,
     new Map(paperTypes.map(type => [type,set.filter(row => row.type === type)]))]));
   const validIds = new Set(rows.flatMap(row => [...slotsIn(row.parts), ...slotsIn(row.context)].map(slot => slot.id)));
+  const sequentialOrder = cards.map((_,index) => index);
+  const cardIds = cards.map(card => `${card.groupId}:${card.itemIndex}`);
+  const validCardIds = new Set(cardIds);
+  const cardStarred = Array.isArray(stored.cardStarred) ? [...new Set(stored.cardStarred.filter(id => validCardIds.has(id)))] : [];
+  const validOrder = Array.isArray(stored.cardOrder) && stored.cardOrder.length === cards.length &&
+    new Set(stored.cardOrder).size === cards.length &&
+    stored.cardOrder.every(index => Number.isInteger(index) && index >= 0 && index < cards.length);
+  const storedRandomOrder = validOrder && stored.cardOrder.some((index,position) => index !== position);
+  const cardRandom = stored.cardRandom === true && storedRandomOrder;
+  const restoreCardPosition = (cardRandom || (stored.cardRandom === false && validOrder && !storedRandomOrder)) &&
+    Number.isInteger(stored.cardPosition) && stored.cardPosition >= 0 && stored.cardPosition < cards.length;
   const state = { scope: stored.scope === "quiz" ? "quiz" : "all", section: paperTypes[0],
-    anchors: { all: {}, quiz: {} }, reverse: stored.reverse === true };
+    anchors: { all: {}, quiz: {} }, reverse: stored.reverse === true,
+    cardRandom, cardOrder: cardRandom ? stored.cardOrder : sequentialOrder,
+    cardPosition: restoreCardPosition ? stored.cardPosition : 0,
+    cardStarred, cardStarredOnly: cardStarred.length > 0 && stored.cardStarredOnly === true,
+    cardStarredId: cardStarred.includes(stored.cardStarredId) ? stored.cardStarredId : null };
+  state.cardStarredId ??= cardIds[starredCardOrder()[0]] ?? null;
   const anchorType = (scope, id) => scopeRows[scope].find(row => row.id === id || (row.context.length && `${row.id}:context` === id))?.type;
   // Restore both the per-type records and the original v1 single anchor per scope.
   function validAnchor(scope,type,anchor) {
@@ -154,7 +173,7 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
   let mode = "paper";
   const paperRevealed = new Set(Array.isArray(stored.revealed) ? stored.revealed.filter(id => validIds.has(id)) : []);
   const focusRevealed = new Set();
-  const turned = new Set();
+  let cardFlipped = false;
   let paperView;
   let restorePending = false;
   let restoreVersion = 0;
@@ -177,12 +196,28 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
           <button type="button" class="mt-paper-hide" data-paper-hide><span>隱藏</span>全部答案</button>
         </div>
       </div>
-      <div class="mt-card-controls" hidden><button type="button" class="mt-button" data-card-direction></button><span class="mt-note">第 II 部分 · ${cards.length} 張</span></div>
+      <div class="mt-card-controls" role="group" aria-label="翻卡方向與次序" hidden>
+        <button type="button" class="mt-button" data-card-direction></button>
+        <button type="button" class="mt-button" data-card-shuffle aria-pressed="false"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h3c4 0 6 12 11 12h4m-4-4 4 4-4 4M3 18h3c1.6 0 3-2 4.4-4.6M14 9c1-1.7 2-3 3-3h4m-4-4 4 4-4 4"/></svg><span></span></button>
+      </div>
     </div>
     <div class="mt-paper-rows" id="mt-paper-rows"></div>
     <div class="mt-paper-next"><button type="button" class="mt-button" data-paper-next></button></div>
     <div class="mt-focus-root" hidden></div>
-    <div class="mt-paper-cards" hidden></div>
+    <div class="mt-paper-cards" hidden>
+      <button type="button" class="mt-paper-card" data-paper-card aria-pressed="false">
+        <span class="mt-card-index"></span>
+        <span class="mt-card-content"></span>
+        <small class="mt-card-flip-hint"></small>
+      </button>
+      <span class="mt-card-status" role="status" aria-atomic="true"></span>
+      <div class="mt-card-actions" role="group" aria-label="生字卡導覽">
+        <button type="button" data-card-prev aria-label="上一張"><span aria-hidden="true">←</span><small aria-hidden="true">上一張</small></button>
+        <button type="button" data-card-star aria-label="收藏" aria-pressed="false"><span aria-hidden="true">☆</span><small aria-hidden="true">收藏</small></button>
+        <button type="button" data-card-starred-only aria-label="只看收藏 (0)" aria-pressed="false" disabled><span aria-hidden="true">0</span><small aria-hidden="true">只看收藏</small></button>
+        <button type="button" data-card-next aria-label="下一張"><span aria-hidden="true">→</span><small aria-hidden="true">下一張</small></button>
+      </div>
+    </div>
     <div class="mt-quick-root" hidden></div>`;
   const toolbar = root.querySelector(".mt-review-sticky");
   const paperRoot = root.querySelector("#mt-paper-rows");
@@ -197,6 +232,15 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
   const cardControls = root.querySelector(".mt-card-controls");
   const quickRoot = root.querySelector(".mt-quick-root");
   const direction = root.querySelector("[data-card-direction]");
+  const shuffleButton = root.querySelector("[data-card-shuffle]");
+  const cardButton = cardRoot.querySelector("[data-paper-card]");
+  const cardIndex = cardButton.querySelector(".mt-card-index");
+  const cardContent = cardButton.querySelector(".mt-card-content");
+  const cardHint = cardButton.querySelector(".mt-card-flip-hint");
+  const cardStatus = cardRoot.querySelector(".mt-card-status");
+  const starButton = cardRoot.querySelector("[data-card-star]");
+  const starredOnlyButton = cardRoot.querySelector("[data-card-starred-only]");
+  const cardNavigation = [...cardRoot.querySelectorAll("[data-card-prev], [data-card-next]")];
   const focus = createMidtermFocus(focusRoot, {
     rows, groups,
     renderRows: (container, filteredRows) => mountRows(container,filteredRows,focusRevealed),
@@ -279,30 +323,118 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
     restoreAnchor();
   }
 
-  function maskedExample(card) {
-    const item = groupById.get(card.groupId)?.items[card.itemIndex];
-    if (!item) return "";
-    let prompt = item.prompt.split("\n\n作答欄：")[0];
-    for (const target of [card.word,card.reading]) {
-      if (target) prompt = prompt.replaceAll(target,"＿＿＿");
-    }
-    return prompt.replace(/[【】]/g,"");
+  function starredCardOrder() {
+    return state.cardOrder.filter(index => state.cardStarred.includes(cardIds[index]));
+  }
+
+  function activeCardOrder() {
+    return state.cardStarredOnly ? starredCardOrder() : state.cardOrder;
+  }
+
+  function activeCardPosition(order) {
+    return state.cardStarredOnly ? order.findIndex(index => cardIds[index] === state.cardStarredId) : state.cardPosition;
   }
 
   function renderCards() {
     direction.textContent = (state.reverse ? "ひらがな → 漢字" : "漢字 → ひらがな") + "　⇄";
-    cardRoot.innerHTML = cards.map((card,index) => {
-      const open = turned.has(index);
-      const front = state.reverse ? card.reading : card.word;
-      const back = state.reverse ? card.word : card.reading;
-      return `<button type="button" class="mt-paper-card" data-paper-card="${index}" aria-pressed="${open}" aria-label="${esc(`${open ? "翻回題面" : "查看答案"} ${open ? back : front}`)}">
-        <span class="mt-card-index">${String(index+1).padStart(2,"0")}</span>
-        <span class="mt-card-content"><span class="mt-card-face" lang="ja">${esc(open ? back : front)}</span>
-          <span class="mt-card-hint" lang="ja">${esc(maskedExample(card))}</span>
-          ${open ? `<span class="mt-card-meaning">${esc(card.meaning)}</span>` : ""}</span>
-        <span class="mt-card-flip-icon" aria-hidden="true">⇄</span>
-      </button>`;
-    }).join("");
+    shuffleButton.setAttribute("aria-pressed",String(state.cardRandom));
+    shuffleButton.querySelector("span").textContent = state.cardRandom ? "隨機次序" : "循序模式";
+    const order = activeCardOrder();
+    const position = activeCardPosition(order);
+    const index = order[position];
+    const card = cards[index];
+    const progress = card ? `Quiz 第 II 部分 · ${position+1} / ${order.length}` : "暫時沒有生字卡";
+    const starred = state.cardStarred.includes(cardIds[index]);
+    const starLabel = starred ? "已收藏" : "收藏";
+    starButton.disabled = !card;
+    starButton.setAttribute("aria-pressed",String(starred));
+    starButton.setAttribute("aria-label",starLabel);
+    starButton.querySelector("span").textContent = starred ? "★" : "☆";
+    starButton.querySelector("small").textContent = starLabel;
+    const filterLabel = state.cardStarredOnly ? "全部生字" : "只看收藏";
+    const filterCount = state.cardStarredOnly ? cards.length : state.cardStarred.length;
+    starredOnlyButton.disabled = !state.cardStarred.length;
+    starredOnlyButton.setAttribute("aria-pressed",String(state.cardStarredOnly));
+    starredOnlyButton.setAttribute("aria-label",`${filterLabel} (${filterCount})`);
+    starredOnlyButton.querySelector("span").textContent = filterCount;
+    starredOnlyButton.querySelector("small").textContent = filterLabel;
+    direction.disabled = !card;
+    shuffleButton.disabled = cards.length < 2;
+    cardNavigation.forEach(button => button.disabled = !card);
+    cardButton.disabled = !card;
+    cardButton.dataset.paperCard = card ? String(index) : "";
+    cardButton.setAttribute("aria-pressed",String(cardFlipped));
+    cardIndex.textContent = progress;
+    if (cardStatus.textContent !== progress) cardStatus.textContent = progress;
+    if (!card) {
+      cardButton.setAttribute("aria-label",progress);
+      cardContent.replaceChildren();
+      cardHint.textContent = "";
+      return;
+    }
+    const front = state.reverse ? card.reading : card.word;
+    const back = state.reverse ? card.word : card.reading;
+    const action = cardFlipped ? "返回題目" : "翻面";
+    cardButton.setAttribute("aria-label",cardFlipped ? `${action} ${front} ${back} ${card.meaning}` : `${action} ${front}`);
+    cardContent.innerHTML = `${cardFlipped ? `<span class="mt-card-prompt" lang="ja">${esc(front)}</span>` : ""}
+      <span class="mt-card-face" lang="ja">${esc(cardFlipped ? back : front)}</span>
+      ${cardFlipped ? `<span class="mt-card-meaning" lang="zh-Hant">${esc(card.meaning)}</span>` : ""}`;
+    cardHint.textContent = `點擊或按 Space ${action}`;
+  }
+
+  function moveCard(step) {
+    if (mode !== "cards" || root.hidden) return;
+    const order = activeCardOrder();
+    if (!order.length) return;
+    const position = (activeCardPosition(order)+step+order.length)%order.length;
+    if (state.cardStarredOnly) state.cardStarredId = cardIds[order[position]];
+    else state.cardPosition = position;
+    cardFlipped = false;
+    save();
+    renderCards();
+  }
+
+  function toggleCardStar() {
+    const order = activeCardOrder();
+    const position = activeCardPosition(order);
+    const id = cardIds[order[position]];
+    if (state.cardStarred.includes(id)) {
+      state.cardStarred = state.cardStarred.filter(mark => mark !== id);
+      const remaining = starredCardOrder();
+      if (state.cardStarredOnly) {
+        state.cardStarredId = remaining.length ? cardIds[remaining[position%remaining.length]] : null;
+        if (!remaining.length) state.cardStarredOnly = false;
+        cardFlipped = false;
+      } else if (state.cardStarredId === id) {
+        state.cardStarredId = cardIds[remaining[0]] ?? null;
+      }
+    } else {
+      state.cardStarred.push(id);
+      state.cardStarredId ??= id;
+    }
+    save();
+    renderCards();
+  }
+
+  function toggleCardFilter() {
+    state.cardStarredOnly = !state.cardStarredOnly;
+    cardFlipped = false;
+    save();
+    renderCards();
+  }
+
+  function toggleCardOrder() {
+    state.cardRandom = !state.cardRandom;
+    state.cardOrder = state.cardRandom ? shuffle(sequentialOrder) : sequentialOrder;
+    // Ensure activating random order changes the deck even if shuffle returns identity.
+    if (state.cardRandom && state.cardOrder.every((index,position) => index === position)) {
+      [state.cardOrder[0],state.cardOrder[1]] = [state.cardOrder[1],state.cardOrder[0]];
+    }
+    state.cardPosition = 0;
+    state.cardStarredId = cardIds[starredCardOrder()[0]] ?? null;
+    cardFlipped = false;
+    save();
+    renderCards();
   }
 
   function render(restore = false) {
@@ -329,8 +461,10 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
       ++restoreVersion;
       restorePending = false;
       mode = button.dataset.reviewMode;
+      cardFlipped = false;
       render(mode === "paper");
       if (mode !== "paper") window.scrollTo({top:0,behavior:"instant"});
+      if (mode === "cards") cardButton.focus({preventScroll:true});
     } else if (button.dataset.paperScope && button.dataset.paperScope !== state.scope) {
       captureAnchor();
       state.scope = button.dataset.paperScope;
@@ -356,17 +490,34 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
       updatePaperButtons();
       save();
       restoreAnchor(false);
-    } else if (button.hasAttribute("data-card-direction")) {
+    } else if (mode === "cards" && button.hasAttribute("data-card-direction")) {
       state.reverse = !state.reverse;
-      turned.clear();
+      cardFlipped = false;
       save();
       renderCards();
-    } else if (button.hasAttribute("data-paper-card")) {
-      const index = Number(button.dataset.paperCard);
-      if (turned.has(index)) turned.delete(index);
-      else turned.add(index);
+    } else if (mode === "cards" && button === shuffleButton) {
+      toggleCardOrder();
+    } else if (mode === "cards" && button === starButton) {
+      toggleCardStar();
+    } else if (mode === "cards" && button === starredOnlyButton) {
+      toggleCardFilter();
+    } else if (button.hasAttribute("data-card-prev")) {
+      moveCard(-1);
+    } else if (button.hasAttribute("data-card-next")) {
+      moveCard(1);
+    } else if (mode === "cards" && button === cardButton) {
+      cardFlipped = !cardFlipped;
       renderCards();
-      cardRoot.querySelector(`[data-paper-card="${index}"]`)?.focus({preventScroll:true});
+    }
+  });
+  window.JPY5.bindSwipe(cardButton, { next:() => moveCard(1), previous:() => moveCard(-1) });
+  document.addEventListener("keydown",event => {
+    if (mode !== "cards" || root.hidden || cardButton.disabled || !cardButton.getClientRects().length ||
+      event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      (event.target !== cardButton && event.target.closest?.("input,textarea,select,summary,a,dialog,[contenteditable],button"))) return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      moveCard(event.key === "ArrowLeft" ? -1 : 1);
     }
   });
   window.addEventListener("scroll",() => {

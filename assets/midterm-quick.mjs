@@ -162,19 +162,23 @@ function renderQuestion(question, index) {
     <p class="mt-quick-prompt" lang="ja">${questionPrompt(question)}</p>
     ${question.fields.length > 1 ? '<p class="mt-note">所有空格均答對才得 1 分。</p>' : ""}
     <div class="mt-quick-fields">${answerFields(question, index)}</div>
-    <div class="mt-quick-feedback" hidden></div>
+    <div class="mt-quick-feedback" id="mt-quick-feedback-${index}" hidden></div>
   </section>`;
 }
 
-function feedback(question, correct) {
-  const status = question.manual ? "自行評分" : correct ? "答對 · 1 分" : "答錯或未作答 · 0 分";
+function answerParagraph(question) {
   const accepted = question.fields.map((field, index) => {
     const answer = question.manual ? field.item.answer : field.item.accept.join("／");
     return (question.fields.length > 1 ? numberFor(index) + " " : "") + answer;
   }).join("\n");
+  return `<p>${question.manual ? "參考答案" : "答案"} <span lang="ja">${escape(accepted)}</span></p>`;
+}
+
+function feedback(question, correct) {
+  const status = question.manual ? "自行評分" : correct ? "答對 · 1 分" : "答錯或未作答 · 0 分";
   const explanation = question.row.explanation.replace(/\n*以下為填入空格的參考形式，並非官方評分；本頁不自動計分。/gu, "");
   return `<strong>${status}</strong>
-    <p>${question.manual ? "參考答案" : "答案"} <span lang="ja">${escape(accepted)}</span></p>
+    ${answerParagraph(question)}
     ${explanation ? `<p>${escape(explanation)}</p>` : ""}
     ${question.manual ? `<fieldset class="mt-quick-self-mark"><legend>按題意、文法及上下文評分</legend>
       <label><input type="radio" name="mt-quick-self-mark" value="0" data-quick-mark> 0 分</label>
@@ -211,7 +215,10 @@ export function createMidtermQuick(root, { rows, groups }) {
       return;
     }
     root.innerHTML = `<div class="mt-quick-header">
-      <h2 tabindex="-1">10 題快速做卷</h2>
+      <div class="mt-quick-header-row">
+        <h2 tabindex="-1">10 題快速做卷</h2>
+        <button type="button" class="mt-button" data-quick-toggle-answers aria-expanded="false" aria-controls="${paper.map((_,index) => `mt-quick-feedback-${index}`).join(" ")}">顯示全部答案</button>
+      </div>
       <p>每題 1 分。交卷後自動批改 9 題，第 10 題對照參考答案自行評分。</p>
     </div>
     <section class="mt-quick-result" data-quick-result hidden>
@@ -240,9 +247,24 @@ export function createMidtermQuick(root, { rows, groups }) {
   // an answer field (including an IME composition) must never hand in the paper.
   root.addEventListener("submit", event => event.preventDefault());
 
+  function toggleAnswers(button) {
+    if (submitted) return;
+    const show = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded",String(show));
+    button.textContent = show ? "隱藏全部答案" : "顯示全部答案";
+    root.querySelectorAll(".mt-quick-feedback").forEach((area,index) => {
+      area.innerHTML = show ? answerParagraph(paper[index]) : "";
+      area.hidden = !show;
+    });
+  }
+
   function submitPaper() {
     if (submitted) return;
     submitted = true;
+    const answerToggle = root.querySelector("[data-quick-toggle-answers]");
+    answerToggle.hidden = true;
+    answerToggle.setAttribute("aria-expanded","false");
+    answerToggle.textContent = "顯示全部答案";
     const values = new FormData(root.querySelector(".mt-quick-paper"));
     const sections = [...root.querySelectorAll("[data-quick-question]")];
     paper.forEach((question, index) => {
@@ -271,7 +293,10 @@ export function createMidtermQuick(root, { rows, groups }) {
   });
 
   root.addEventListener("click", event => {
-    if (event.target.closest("[data-quick-submit]")) {
+    const answerToggle = event.target.closest("[data-quick-toggle-answers]");
+    if (answerToggle) {
+      toggleAnswers(answerToggle);
+    } else if (event.target.closest("[data-quick-submit]")) {
       submitPaper();
     } else if (event.target.closest("[data-quick-to-mark]")) {
       const mark = root.querySelector("[data-quick-mark]");

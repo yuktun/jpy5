@@ -2,10 +2,27 @@
   padding: 3px 5% 25px;
   scroll-margin-top: 70px;
 }
+.mt-quick-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 10px 0 4px;
+}
 .mt-quick-header h2 {
-  margin: 14px 0 4px;
+  margin: 0;
   font: 700 1.22rem/1.5 var(--book-sans);
   color: var(--paper-ink);
+}
+.mt-quick-header-row .mt-button {
+  padding: 7px 11px;
+  font-size: .88rem;
+  white-space: nowrap;
+}
+.mt-quick-header-row .mt-button[aria-expanded="true"] {
+  border-color: var(--book-primary);
+  background: var(--book-tint);
 }
 .mt-quick-header p {
   margin: 4px 0 14px;
@@ -182,6 +199,7 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.mt-quick-feedback p:first-child { margin-top: 0; }
 .mt-quick-feedback p span { font-weight: 600; }
 .mt-quick-self-mark {
   margin-top: 9px;
