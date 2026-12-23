@@ -17,6 +17,21 @@ const groups = [
   { label: "練習工具", entries: [["review", "本課練習"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]] }
 ];
 
+export function buildSiteNav(page, indent = "") {
+  const entries = [
+    ["index.html", "首頁"], ["index.html#lessons", "課程"], ["articles.html", "文章"], ["midterm.html", "期中溫習"]
+  ];
+  const section = page.startsWith("chapter-") ? "index.html#lessons"
+    : page.startsWith("article-") ? "articles.html" : page;
+  const links = entries.map(([href, label]) => {
+    const current = href === section ? (href === page ? ' aria-current="page"' : ' class="site-section-active" aria-current="location"') : "";
+    return `<a href="${href}"${current}>${label}</a>`;
+  });
+  const separator = indent ? `\n${indent}  ` : "";
+  const end = indent ? `\n${indent}` : "";
+  return `<nav class="site-nav" aria-label="網站導覽">${separator}${links.join(separator)}${end}</nav>`;
+}
+
 export function buildHomeLink(layout) {
   return `<a class="${layout}-course-link" href="index.html" aria-label="返回首頁" title="返回首頁"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 10.5 12 2.5l9.5 8M5 8.5V20a1 1 0 0 0 1 1h3.5v-7h5v7H18a1 1 0 0 0 1-1V8.5"/></svg></a>`;
 }
@@ -113,7 +128,7 @@ export function buildStudyHeader(navigation, lesson, route) {
     <details class="site-utilities">
       <summary>工具</summary>
       <div class="site-utility-panel">
-        <nav class="site-nav" aria-label="網站導覽"><a href="index.html">首頁</a><a href="index.html#lessons">課程</a><a href="articles.html">文章</a></nav>
+        ${buildSiteNav(`chapter-${lesson}.html`)}
         <label class="theme-control">主題<select data-theme-select aria-label="頁面主題"><option value="auto">自動</option><option value="light">光亮</option><option value="dark">深色</option></select></label>
         <div data-offline-slot></div>
         <a class="site-account-link" href="index.html#account">進度同步</a>

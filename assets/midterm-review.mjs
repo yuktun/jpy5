@@ -1,5 +1,6 @@
 import { buildPaper, paperTypes } from "./midterm-paper.mjs";
 import { createMidtermFocus } from "./midterm-focus.mjs";
+import { createMidtermQuick } from "./midterm-quick.mjs";
 
 const storageKey = "jpy5-midterm-paper-v1";
 const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -101,7 +102,7 @@ function mountRows(container, rows, revealed, onChange = () => {}) {
       if (!show) element.open = false;
       element.querySelector("p").textContent = show ? rowById.get(id).explanation : "";
     }
-    onChange();
+    onChange(changed);
   }
   container.onclick = event => {
     const button = event.target.closest("[data-paper-slot]");
@@ -124,71 +125,115 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
   const rows = buildPaper(groups,wideGroups);
   const groupById = new Map(groups.map(group => [group.id,group]));
   const stored = readStorage();
-  const state = { scope: stored.scope === "quiz" ? "quiz" : "all", anchors: { ...stored.anchors }, reverse: stored.reverse === true };
+  const scopeRows = { all: rows, quiz: rows.filter(row => row.section === "quiz") };
+  const sectionRows = Object.fromEntries(Object.entries(scopeRows).map(([scope,set]) => [scope,
+    new Map(paperTypes.map(type => [type,set.filter(row => row.type === type)]))]));
+  const validIds = new Set(rows.flatMap(row => [...slotsIn(row.parts), ...slotsIn(row.context)].map(slot => slot.id)));
+  const state = { scope: stored.scope === "quiz" ? "quiz" : "all", section: paperTypes[0],
+    anchors: { all: {}, quiz: {} }, reverse: stored.reverse === true };
+  const anchorType = (scope, id) => scopeRows[scope].find(row => row.id === id || (row.context.length && `${row.id}:context` === id))?.type;
+  // Restore both the per-type records and the original v1 single anchor per scope.
+  function validAnchor(scope,type,anchor) {
+    if (anchor?.top === true) return { top:true };
+    if (typeof anchor?.id === "string" && anchorType(scope,anchor.id) === type && Number.isFinite(anchor.offset)) {
+      return { id:anchor.id, offset:anchor.offset };
+    }
+  }
+  for (const scope of Object.keys(scopeRows)) {
+    for (const type of paperTypes) {
+      const anchor = validAnchor(scope,type,stored.anchors?.[scope]?.[type]);
+      if (anchor) state.anchors[scope][type] = anchor;
+    }
+    const legacy = stored.anchors?.[scope];
+    const legacyType = anchorType(scope,legacy?.id) ?? paperTypes[0];
+    const legacyAnchor = validAnchor(scope,legacyType,legacy);
+    if (legacyAnchor && !state.anchors[scope][legacyType]) state.anchors[scope][legacyType] = legacyAnchor;
+  }
+  if (paperTypes.includes(stored.section)) state.section = stored.section;
+  else if (anchorType(state.scope,stored.anchors?.[state.scope]?.id)) state.section = anchorType(state.scope,stored.anchors[state.scope].id);
   let mode = "paper";
-  const paperRevealed = new Set();
+  const paperRevealed = new Set(Array.isArray(stored.revealed) ? stored.revealed.filter(id => validIds.has(id)) : []);
   const focusRevealed = new Set();
   const turned = new Set();
   let paperView;
   let restorePending = false;
+  let restoreVersion = 0;
   let scrollTimer = null;
   root.innerHTML = `<div class="mt-review-sticky">
       <nav class="mt-review-tabs" aria-label="溫習方式">
         <button type="button" data-review-mode="paper" aria-pressed="true">全卷溫習</button>
         <button type="button" data-review-mode="focus" aria-pressed="false">專項練習</button>
         <button type="button" data-review-mode="cards" aria-pressed="false">生字卡</button>
+        <button type="button" data-review-mode="quick" aria-pressed="false">快速做卷</button>
       </nav>
       <div class="mt-paper-controls">
+        <select class="mt-paper-select" data-paper-section-select aria-label="題型"></select>
         <div class="mt-paper-scope" role="group" aria-label="全卷溫習範圍">
-          <button type="button" data-paper-scope="all">全部內容</button>
-          <button type="button" data-paper-scope="quiz">只睇 Quiz</button>
+          <button type="button" data-paper-scope="all">全部內容 <span>${scopeRows.all.length}</span></button>
+          <button type="button" data-paper-scope="quiz">只睇 Quiz <span>${scopeRows.quiz.length}</span></button>
         </div>
-        <button type="button" class="mt-paper-show" data-paper-show aria-pressed="false">顯示全部答案</button>
+        <div class="mt-paper-actions" role="group" aria-label="全卷答案">
+          <button type="button" class="mt-paper-show" data-paper-show><span>顯示</span>本節答案</button>
+          <button type="button" class="mt-paper-hide" data-paper-hide><span>隱藏</span>全部答案</button>
+        </div>
       </div>
       <div class="mt-card-controls" hidden><button type="button" class="mt-button" data-card-direction></button><span class="mt-note">第 II 部分 · ${cards.length} 張</span></div>
     </div>
-    <div class="mt-paper-count"></div>
     <div class="mt-paper-rows" id="mt-paper-rows"></div>
+    <div class="mt-paper-next"><button type="button" class="mt-button" data-paper-next></button></div>
     <div class="mt-focus-root" hidden></div>
-    <div class="mt-paper-cards" hidden></div>`;
+    <div class="mt-paper-cards" hidden></div>
+    <div class="mt-quick-root" hidden></div>`;
   const toolbar = root.querySelector(".mt-review-sticky");
   const paperRoot = root.querySelector("#mt-paper-rows");
   const paperControls = root.querySelector(".mt-paper-controls");
-  const count = root.querySelector(".mt-paper-count");
   const scopeButtons = [...root.querySelectorAll("[data-paper-scope]")];
-  const globalButton = root.querySelector("[data-paper-show]");
+  const sectionSelect = root.querySelector("[data-paper-section-select]");
+  const showButton = root.querySelector("[data-paper-show]");
+  const next = root.querySelector("[data-paper-next]");
+  const nextRoot = root.querySelector(".mt-paper-next");
   const focusRoot = root.querySelector(".mt-focus-root");
   const cardRoot = root.querySelector(".mt-paper-cards");
   const cardControls = root.querySelector(".mt-card-controls");
+  const quickRoot = root.querySelector(".mt-quick-root");
   const direction = root.querySelector("[data-card-direction]");
   const focus = createMidtermFocus(focusRoot, {
     rows, groups,
     renderRows: (container, filteredRows) => mountRows(container,filteredRows,focusRevealed),
     onAdvanced
   });
+  const quick = createMidtermQuick(quickRoot, { rows, groups });
 
   function save() {
-    try { localStorage.setItem(storageKey,JSON.stringify(state)); } catch {}
+    try { localStorage.setItem(storageKey,JSON.stringify({ ...state, revealed:[...paperRevealed] })); } catch {}
   }
 
   function captureAnchor() {
     if (mode !== "paper" || root.hidden || restorePending) return;
     if (window.scrollY <= 8) {
-      state.anchors[state.scope] = { top:true };
+      state.anchors[state.scope][state.section] = { top:true };
       save();
       return;
     }
     const offset = Math.max(0,toolbar.getBoundingClientRect().bottom);
-    const first = [...paperRoot.querySelectorAll("[data-paper-anchor]")].find(element => element.getBoundingClientRect().bottom > offset);
+    const first = [...paperRoot.querySelectorAll("[data-paper-anchor]")].find(element => element.getBoundingClientRect().height && element.getBoundingClientRect().bottom > offset);
     if (!first) return;
-    state.anchors[state.scope] = { id:first.dataset.paperAnchor, offset:first.getBoundingClientRect().top - offset };
+    state.anchors[state.scope][state.section] = { id:first.dataset.paperAnchor, offset:first.getBoundingClientRect().top - offset };
     save();
   }
 
+  function cancelScrollSave() {
+    clearTimeout(scrollTimer);
+    scrollTimer = null;
+  }
+
   function restoreAnchor(allowTop = true) {
-    const anchor = state.anchors[state.scope];
+    const anchor = state.anchors[state.scope][state.section];
+    cancelScrollSave();
+    const version = ++restoreVersion;
     restorePending = true;
     requestAnimationFrame(() => {
+      if (version !== restoreVersion || mode !== "paper" || root.hidden) return;
       const node = anchor && [...paperRoot.querySelectorAll("[data-paper-anchor]")].find(element => element.dataset.paperAnchor === anchor.id);
       if (anchor?.top) {
         window.scrollTo({ top:0,behavior:"instant" });
@@ -198,24 +243,40 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
       } else if (allowTop) {
         window.scrollTo({ top:0,behavior:"instant" });
       }
-      requestAnimationFrame(() => { restorePending = false; });
+      requestAnimationFrame(() => { if (version === restoreVersion) restorePending = false; });
     });
   }
 
-  function updateGlobal() {
+  function updatePaperButtons() {
     if (!paperView) return;
     const allShown = paperView.ids.length > 0 && paperView.ids.every(id => paperRevealed.has(id));
-    globalButton.textContent = allShown ? "隱藏全部答案" : "顯示全部答案";
-    globalButton.setAttribute("aria-pressed",String(allShown));
-    globalButton.disabled = !paperView.ids.length;
+    showButton.disabled = !paperView.ids.length || allShown;
   }
 
   function renderPaper() {
-    const visible = state.scope === "quiz" ? rows.filter(row => row.section === "quiz") : rows;
+    const sections = sectionRows[state.scope];
+    const visible = sections.get(state.section);
     scopeButtons.forEach(button => button.setAttribute("aria-pressed",String(button.dataset.paperScope === state.scope)));
-    count.textContent = `${visible.length} 題`;
-    paperView = mountRows(paperRoot,visible,paperRevealed,updateGlobal);
-    updateGlobal();
+    sectionSelect.innerHTML = paperTypes.map(type => `<option value="${esc(type)}">${esc(type)}（${sections.get(type).length} 題）</option>`).join("");
+    sectionSelect.value = state.section;
+    const following = paperTypes[paperTypes.indexOf(state.section)+1];
+    nextRoot.hidden = !following;
+    if (following) next.textContent = `下一節：${following} →`;
+    paperView = mountRows(paperRoot,visible,paperRevealed,changed => {
+      if (!changed) return;
+      updatePaperButtons();
+      save();
+    });
+    updatePaperButtons();
+  }
+
+  function changeSection(type) {
+    if (!paperTypes.includes(type) || type === state.section) return;
+    captureAnchor();
+    state.section = type;
+    save();
+    renderPaper();
+    restoreAnchor();
   }
 
   function maskedExample(card) {
@@ -247,19 +308,26 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
   function render(restore = false) {
     [...root.querySelectorAll("[data-review-mode]")].forEach(button => button.setAttribute("aria-pressed",String(button.dataset.reviewMode === mode)));
     const paper = mode === "paper";
-    paperRoot.hidden = paperControls.hidden = count.hidden = !paper;
+    paperRoot.hidden = paperControls.hidden = !paper;
+    nextRoot.hidden = !paper;
     focusRoot.hidden = mode !== "focus";
     cardRoot.hidden = cardControls.hidden = mode !== "cards";
+    quickRoot.hidden = mode !== "quick";
     if (paper) { renderPaper(); if (restore) restoreAnchor(); }
     else if (mode === "focus") focus.render();
-    else renderCards();
+    else if (mode === "cards") renderCards();
+    else quick.render();
   }
 
+  sectionSelect.addEventListener("change",() => changeSection(sectionSelect.value));
   root.addEventListener("click",event => {
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
     if (button.dataset.reviewMode && button.dataset.reviewMode !== mode) {
       captureAnchor();
+      cancelScrollSave();
+      ++restoreVersion;
+      restorePending = false;
       mode = button.dataset.reviewMode;
       render(mode === "paper");
       if (mode !== "paper") window.scrollTo({top:0,behavior:"instant"});
@@ -270,12 +338,23 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
       renderPaper();
       restoreAnchor();
       button.focus({preventScroll:true});
+    } else if (button.hasAttribute("data-paper-next")) {
+      changeSection(paperTypes[paperTypes.indexOf(state.section)+1]);
+      sectionSelect.focus({preventScroll:true});
     } else if (button.hasAttribute("data-paper-show")) {
       captureAnchor();
       const ids = paperView.ids;
-      const allShown = ids.every(id => paperRevealed.has(id));
-      ids.forEach(id => allShown ? paperRevealed.delete(id) : paperRevealed.add(id));
+      ids.forEach(id => paperRevealed.add(id));
+      paperView.refresh(new Set(ids));
+      restoreAnchor(false);
+    } else if (button.hasAttribute("data-paper-hide")) {
+      captureAnchor();
+      paperRevealed.clear();
+      // Refresh every mounted explanation, including an open explanation whose
+      // row has since been partially hidden. Other types will mount from the cleared set.
       paperView.refresh();
+      updatePaperButtons();
+      save();
       restoreAnchor(false);
     } else if (button.hasAttribute("data-card-direction")) {
       state.reverse = !state.reverse;
@@ -292,9 +371,14 @@ export function createMidtermReview(root, { groups, wideGroups = [], cards, onAd
   });
   window.addEventListener("scroll",() => {
     if (mode !== "paper" || restorePending || root.hidden) return;
-    clearTimeout(scrollTimer);
-    scrollTimer = setTimeout(captureAnchor,140);
+    cancelScrollSave();
+    const { scope, section } = state;
+    scrollTimer = setTimeout(() => {
+      if (scope === state.scope && section === state.section) captureAnchor();
+      scrollTimer = null;
+    },140);
   },{passive:true});
   window.addEventListener("pagehide",captureAnchor);
+  save();
   return { render: () => render(true) };
 }

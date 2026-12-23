@@ -108,6 +108,7 @@ try {
 
   // Each view keeps its own scope, and advanced exercise settings are untouched.
   await tab("paper").click();
+  await page.locator("[data-paper-section-select]").selectOption("詞語及助詞填充");
   const paperSlot = page.locator('#mt-paper-rows [data-paper-slot="13:quiz:III-1:1"]');
   assert.equal(await paperSlot.getAttribute("aria-pressed"), "false");
   await tab("focus").click();

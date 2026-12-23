@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { openReadingTools } from "./reading-reader-test-helpers.mjs";
 import { createServer } from "node:http";
-import { mkdir, readFile, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import vm from "node:vm";
 import { chromium } from "playwright";
@@ -37,6 +37,23 @@ const slugs = posts.map(post => post.slug);
 const readerPath = post => `article-${post.slug}.html`;
 const sortedPosts = [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.slug.localeCompare(b.slug, "en"));
 const topicLabels = { grammar: "文法詞彙", conversation: "會話聆聽", reading: "閱讀理解", writing: "寫作練習", study: "學習方法" };
+const expectedSiteLinks = ["index.html", "index.html#lessons", "articles.html", "midterm.html"];
+const expectedSiteLabels = ["首頁", "課程", "文章", "期中溫習"];
+const activeSiteLink = file => file.startsWith("chapter-") ? "index.html#lessons" : file.startsWith("article-") ? "articles.html" : file;
+
+const rootPages = (await readdir(".")).filter(file => file.endsWith(".html"));
+assert.equal(rootPages.length, 112);
+for (const file of rootPages) {
+  const html = await readFile(file, "utf8");
+  const navs = [...html.matchAll(/<nav class="site-nav" aria-label="網站導覽">([\s\S]*?)<\/nav>/g)];
+  assert.equal(navs.length, 1, file);
+  const anchors = [...navs[0][1].matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)<\/a>/g)];
+  assert.deepEqual(anchors.map(match => match[1]), expectedSiteLinks, file);
+  assert.deepEqual(anchors.map(match => match[3]), expectedSiteLabels, file);
+  const active = activeSiteLink(file);
+  assert.deepEqual(anchors.filter(match => /aria-current=/.test(match[2])).map(match => match[1]), [active], file);
+  assert.match(anchors.find(match => match[1] === active)[2], new RegExp(`aria-current="${active === file ? "page" : "location"}"`), file);
+}
 const modules = [
   ["vocabulary", "生字"], ["notes", "文法"], ["reading", "閱讀"], ["textbook", "聽力"],
   ["review", "練習"], ["flashcards", "記憶卡"], ["quiz", "文法測驗"], ["history", "測驗紀錄"]
@@ -168,14 +185,25 @@ try {
   const resume = page.locator("[data-last-visit-link]");
   const chapterLinks = page.locator(".home-module-nav a");
   const currentActivity = page.locator(".lesson-quick-sections a[aria-current=page]");
-  const siteLinks = page.locator(".site-header .site-nav a");
-  const expectedSiteLinks = ["index.html", "index.html#lessons", "articles.html"];
+  const siteLinks = page.locator(".site-nav a");
   const quickLinks = page.locator(".lesson-quick-sections a");
   const switcher = page.locator(".lesson-quick-switcher");
   const lessonPicker = page.locator(".book-lesson-picker");
   const lessonTitle = page.locator("[data-home-lesson-title]");
   const classLinks = sections.map(([module]) => navigation.routes[classLesson][module]);
   const selectedHub = page.locator("[data-selected-hub]");
+
+  async function assertSiteNavigation(target, file) {
+    const nav = target.locator(".site-nav");
+    assert.equal(await nav.count(), 1);
+    assert.deepEqual(await links(nav.locator("a")), expectedSiteLinks, file);
+    assert.deepEqual(await nav.locator("a").allTextContents(), expectedSiteLabels, file);
+    const current = nav.locator("a[aria-current]");
+    const active = activeSiteLink(file);
+    assert.equal(await current.count(), 1);
+    assert.equal(await current.getAttribute("href"), active);
+    assert.equal(await current.getAttribute("aria-current"), active === file ? "page" : "location");
+  }
 
   async function assertHomeIcon() {
     const link = page.getByRole("link", { name: "返回首頁", exact: true });
@@ -207,7 +235,17 @@ try {
   await assertClassUpdate(page);
   assert.equal(await selectedHub.getAttribute("href"), classHub);
   assert.equal(await resume.isVisible(), false);
-  assert.deepEqual(await links(siteLinks), expectedSiteLinks);
+  await assertSiteNavigation(page, "index.html");
+  await siteLinks.filter({ hasText: "期中溫習" }).click();
+  await page.waitForURL(base + "midterm.html");
+  await page.locator(".mt-review-tabs").waitFor();
+  await assertSiteNavigation(page, "midterm.html");
+  await siteLinks.filter({ hasText: "文章" }).click();
+  await page.waitForURL(base + "articles.html");
+  await assertSiteNavigation(page, "articles.html");
+  await siteLinks.filter({ hasText: "首頁" }).click();
+  await page.waitForURL(base + "index.html");
+  await assertClassChoice();
   assert.deepEqual(await links(page.locator("#lessons li a")), Object.values(navigation.hubs));
   assert.equal(await storedVisit(page), null);
 
@@ -243,7 +281,7 @@ try {
   await assertClassChoice();
   assert.equal(await resume.getAttribute("href"), "chapter-17-history.html");
   await picker.selectOption("20");
-  await siteLinks.last().click();
+  await siteLinks.filter({ hasText: "文章" }).click();
   await page.locator("[data-posts-ready]").waitFor();
   assert.deepEqual(await storedVisit(page), beforeArticles);
   await page.goBack();
@@ -265,6 +303,7 @@ try {
       await waitForVisit(page, lesson, module);
       await assertHomeIcon();
       await checkStudyRows(page, module);
+      await assertSiteNavigation(page, navigation.routes[lesson][module]);
       if (module === "reading") {
         assert.equal(await switcher.count(), 0);
         assert.deepEqual(await links(page.locator(".reader-sections a")), expected);
@@ -272,7 +311,6 @@ try {
         continue;
       }
       const group = groupOf[module] ?? module;
-      assert.deepEqual(await links(siteLinks), expectedSiteLinks);
       assert.deepEqual(await links(quickLinks), expected);
       assert.deepEqual(await links(currentActivity), module === group ? [navigation.routes[lesson][module]] : []);
       assert.deepEqual(await links(page.locator(".lesson-quick-sections .active")), [navigation.routes[lesson][group]]);
@@ -285,6 +323,7 @@ try {
     await goto(page, navigation.hubs[lesson]);
     await waitForVisit(page, lesson, null);
     await assertHomeIcon();
+    await assertSiteNavigation(page, navigation.hubs[lesson]);
     await switcher.waitFor();
     assert.deepEqual(await links(quickLinks), expected);
     assert.equal(await currentActivity.count(), 0);
@@ -406,6 +445,7 @@ try {
     return hrefs;
   }
   async function assertReader(target, post) {
+    await assertSiteNavigation(target, readerPath(post));
     assert.equal(await target.locator("h1").innerText(), post.title);
     assert.equal(await target.locator('meta[name="description"]').getAttribute("content"), post.summary);
     assert.equal(await target.locator(".reader-heading time").first().getAttribute("datetime"), post.publishedAt);
@@ -705,7 +745,7 @@ try {
   await lessonTitle.click();
   assert.equal(await page.locator(".site-utilities").getAttribute("open"), null);
   await summary.click();
-  await siteLinks.last().click();
+  await siteLinks.filter({ hasText: "文章" }).click();
   await page.waitForURL(base + "articles.html");
 
   const touchContext = await isolatedContext({ hasTouch: true, isMobile: true });
@@ -800,6 +840,7 @@ try {
     ["home", "index.html", ".home-module-nav a"],
     ["article", readerPath(firstPost), ".reader-practice a"],
     ["archive", "articles.html", ".post-card a"],
+    ["midterm", "midterm.html", ".site-nav a"],
     ["study", "chapter-18-history.html", ".lesson-quick-sections a"]
   ];
   for (const [layout, width, height] of [["desktop", 1440, 1000], ["mobile", 390, 844], ["narrow", 320, 780], ["tablet", 768, 1024]]) {
@@ -808,12 +849,25 @@ try {
       await setVisit(page, "null");
       await home(page);
       await selectTheme(page, theme);
+      let headerLayout;
       for (const [name, file, selector] of surfaces) {
         if (name !== "home") await goto(page, file);
         await page.locator(selector).first().waitFor();
+        if (name === "midterm") await page.locator(".mt-review-tabs").waitFor();
         if (name === "study") await selectTheme(page, theme);
+        await assertSiteNavigation(page, file);
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme, file);
         const bounds = await noOverflow(width, selector);
+        if (name !== "study") {
+          await noOverflow(width, ".site-nav a");
+          const layout = await page.locator(".site-header").evaluate(header =>
+            [header, ...header.querySelectorAll(".brand, .site-nav a, .site-utilities > summary")].map(node => {
+              const bounds = node.getBoundingClientRect();
+              return [bounds.x, bounds.y, bounds.width, bounds.height].map(value => Math.round(value));
+            }));
+          if (name === "home") headerLayout = layout;
+          else assert.deepEqual(layout, headerLayout, `${file} must match the homepage header at ${width}px`);
+        }
         if (name === "home" && width === 390) assert(bounds.every(({ bottom }) => bottom < height), "all five study links must fit in the initial mobile viewport");
         await pendingBadge();
         await summary.click();

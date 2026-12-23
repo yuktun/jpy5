@@ -71,6 +71,11 @@
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
+.site-utility-panel .site-nav a {
+  flex: 1 0 auto;
+  justify-content: center;
+  padding-inline: 4px;
+}
 .site-utility-panel button,
 .site-utility-panel .theme-control,
 .site-account-link {

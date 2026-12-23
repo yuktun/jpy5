@@ -3,7 +3,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { chromium } from "playwright";
 import { createMock, groupPoints, isFixed, itemKey, score } from "../assets/midterm-engine.mjs";
-import { buildPaper } from "../assets/midterm-paper.mjs";
+import { buildPaper, paperTypes } from "../assets/midterm-paper.mjs";
 
 const context = { window: {} };
 for (const name of ["priority", "wide"]) {
@@ -15,9 +15,7 @@ const groups = [...MIDTERM_PRIORITY.groups.map(group => ({ ...group, priority: t
 const groupById = new Map(groups.map(group => [group.id, group]));
 const paperRows = buildPaper(MIDTERM_PRIORITY.groups,MIDTERM_WIDE.groups);
 const paperSlots = rows => new Map(rows.flatMap(row => [...row.context,...row.parts]).filter(part => typeof part === "object").map(slot => [slot.id,slot]));
-const allPaperSlots = paperSlots(paperRows);
 const quizRows = paperRows.filter(row => row.section === "quiz");
-const quizSlots = paperSlots(quizRows);
 const allChapters = [13, 14, 15, 16];
 assert.equal(groupById.size, groups.length);
 assert.equal(MIDTERM_PRIORITY.cards.length,20);
@@ -55,7 +53,7 @@ assert.equal(score(sample, { "g:0": "ねこ" }, { "g:1": 1 }).earned, 3);
 const url = process.env.JPY5_TEST_URL ?? "http://127.0.0.1:8000";
 const browser = await chromium.launch();
 const errors = [];
-const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 1366, height: 620 } });
 page.on("dialog", dialog => dialog.accept());
 page.on("pageerror", error => errors.push(error.message));
 const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("jpy5-midterm-v1")));
@@ -69,15 +67,19 @@ const click = action => page.locator(`[data-action="${action}"]`).first().click(
 const paperRoot = page.locator("#mt-paper-rows");
 const slot = id => paperRoot.locator(`[data-paper-slot="${id}"]`);
 const row = id => paperRoot.locator(`[data-paper-row="${id}"]`);
-const global = page.locator("[data-paper-show]");
+const show = page.locator("[data-paper-show]");
+const hide = page.locator("[data-paper-hide]");
+const section = page.locator("[data-paper-section-select]");
+const choose = type => section.selectOption(type);
 const tab = name => page.locator(`[data-review-mode="${name}"]`);
 const scope = name => page.locator(`[data-paper-scope="${name}"]`);
 const openSlots = () => paperRoot.locator('[data-paper-slot][aria-pressed="true"]');
 const scrollToRow = async id => {
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))));
   await row(id).evaluate(element => window.scrollTo({top:window.scrollY+element.getBoundingClientRect().top-document.querySelector(".mt-review-sticky").getBoundingClientRect().height-2,behavior:"instant"}));
   await page.waitForFunction(id => {
     const state = JSON.parse(localStorage.getItem("jpy5-midterm-paper-v1"));
-    return state?.anchors?.[state.scope]?.id === id;
+    return state?.anchors?.[state.scope]?.[state.section]?.id === id;
   },id);
 };
 const anchored = id => page.waitForFunction(id => {
@@ -98,11 +100,13 @@ try {
   await page.goto(url);
   await page.getByRole("link", { name: /期中考溫習/ }).click();
   await paperRoot.locator("[data-paper-row]").first().waitFor();
-  assert.equal(await paperRoot.locator("[data-paper-row]").count(),282);
-  assert.equal(await paperRoot.locator("[data-paper-slot]").count(),allPaperSlots.size);
-  assert.equal(await page.locator(".mt-paper-count").innerText(),"282 題");
+  assert.equal(await paperRoot.locator("[data-paper-row]").count(),25);
+  assert.equal(await section.inputValue(),paperTypes[0]);
+  assert.equal(await paperRoot.locator("[data-paper-type]").count(),1);
+  assert.equal(await scope("all").textContent(),"全部內容 282");
+  assert.equal(await scope("quiz").textContent(),"只睇 Quiz 81");
   assert.equal(await page.locator("#midterm-advanced").isVisible(), false);
-  assert.equal(await page.locator("[data-review-mode]").count(), 3);
+  assert.equal(await page.locator("[data-review-mode]").count(), 4);
   assert.equal(await openSlots().count(),0);
   assert.equal(await paperRoot.locator(".mt-paper-explanation:not([hidden])").count(),0);
   assert.equal(await slot("13:quiz:II-1:1").textContent(),"甘党");
@@ -114,6 +118,9 @@ try {
   assert.equal(await explanation.getAttribute("open"),null);
   await slot("13:quiz:II-1:1").click();
   assert.equal(await explanation.isVisible(),false);
+  await slot("13:quiz:II-1:1").click();
+  await page.locator("[data-paper-next]").click();
+  assert.equal(await section.inputValue(),paperTypes[1]);
   const multi = row("14:quiz:III-1");
   await multi.locator("[data-paper-slot]").first().click();
   assert.equal(await slot("14:quiz:III-1:1").textContent(),"を");
@@ -124,43 +131,73 @@ try {
   assert.equal(await multi.locator(".mt-paper-explanation").isVisible(),true);
   const allAnchor = "14:quiz:III-1";
   await scrollToRow(allAnchor);
-  await global.click();
-  assert.equal(await openSlots().count(),allPaperSlots.size);
-  assert.equal(await global.innerText(),"隱藏全部答案");
+  await show.click();
+  assert.equal(await show.isDisabled(),true);
+  assert.equal(await openSlots().count(),paperSlots(paperRows.filter(row=>row.type===paperTypes[1])).size);
   await anchored(allAnchor);
-  for (const [id,expected] of allPaperSlots) {
-    assert.equal(await slot(id).textContent(),expected.kind === "term" ? `${expected.prompt}（${expected.answer}）` : expected.answer);
+  await multi.locator("summary").click();
+  await hide.click();
+  await anchored(allAnchor);
+  assert.equal(await openSlots().count(),0);
+  assert.equal(await multi.locator("details").getAttribute("open"),null);
+  assert.equal(await multi.locator("details p").textContent(),"");
+  await choose(paperTypes[0]);
+  assert.equal(await openSlots().count(),0,"global hide removes an individually revealed slot from a different section");
+
+  // Every scope retains the original ordering and slot text, with exactly one mounted type.
+  for (const [name,available] of [["all",paperRows],["quiz",quizRows]]) {
+    await scope(name).click();
+    let total = 0;
+    for (const type of paperTypes) {
+      await choose(type);
+      const expectedRows = available.filter(row=>row.type===type);
+      const expectedSlots = paperSlots(expectedRows);
+      assert.equal(await paperRoot.locator("[data-paper-type]").count(),1);
+      assert.deepEqual(await paperRoot.locator("[data-paper-row]").evaluateAll(nodes=>nodes.map(node=>node.dataset.paperRow)),expectedRows.map(row=>row.id));
+      total += expectedRows.length;
+      assert.equal(await paperRoot.locator("[data-paper-slot]").count(),expectedSlots.size);
+      assert.equal(await section.locator(`option[value="${type}"]`).textContent(),`${type}（${expectedRows.length} 題）`);
+      await hide.click();
+      await show.click();
+      assert.equal(await openSlots().count(),expectedSlots.size);
+      for (const [id,expected] of expectedSlots) {
+        assert.equal(await slot(id).textContent(),expected.kind === "term" ? `${expected.prompt}（${expected.answer}）` : expected.answer);
+      }
+    }
+    assert.equal(total,name==="all" ? 282 : 81);
+    assert.equal(await page.locator("[data-paper-next]").isVisible(),false);
+    assert.equal(await paperRoot.locator(".mt-paper-dictation").count(),2);
+    assert.match(await row("13:quiz:I-1").locator(".mt-paper-model").textContent(),/未經真人聽校/);
+    assert.doesNotMatch(await row("13:quiz:I-1").locator(".mt-paper-prompt").textContent(),/I-1\.\s*[１1]）/);
   }
-  await global.click();
-  await anchored(allAnchor);
-  assert.equal(await openSlots().count(),0);
-  await scope("quiz").click();
-  assert.equal(await paperRoot.locator("[data-paper-row]").count(),81);
-  assert.equal(await paperRoot.locator("[data-paper-slot]").count(),quizSlots.size);
-  assert.equal(await paperRoot.locator('[data-paper-row*=":exercise:"]').count(),0);
-  assert.equal(await paperRoot.locator(".mt-paper-dictation").count(),2);
-  assert.match(await row("13:quiz:I-1").locator(".mt-paper-model").textContent(),/未經真人聽校/);
-  assert.doesNotMatch(await row("13:quiz:I-1").locator(".mt-paper-prompt").textContent(),/I-1\.\s*[１1]）/);
-  const quizAnchor = "14:quiz:VII-1";
+  await hide.click();
+  await choose(paperTypes[1]);
+  const quizAnchor = "13:quiz:III-3";
   await scrollToRow(quizAnchor);
-  await global.click();
+  await row(quizAnchor).locator("[data-paper-slot]").first().click();
+  assert.equal(await openSlots().count(),1);
+  await page.reload();
   await anchored(quizAnchor);
-  assert.equal(await openSlots().count(),quizSlots.size);
+  assert.equal(await openSlots().count(),1,"slot reveals persist through reload");
   await scope("all").click();
+  assert.equal(await section.inputValue(),paperTypes[1]);
   await anchored(allAnchor);
-  assert.equal(await openSlots().count(),quizSlots.size);
-  assert.equal(await global.innerText(),"顯示全部答案");
-  await global.click();
-  await anchored(allAnchor);
-  assert.equal(await openSlots().count(),allPaperSlots.size);
+  await show.click();
   await scope("quiz").click();
   await anchored(quizAnchor);
-  await global.click();
+  assert.equal(await openSlots().count(),paperSlots(quizRows.filter(row=>row.type===paperTypes[1])).size);
+  await choose(paperTypes[0]);
+  assert.equal(await openSlots().count(),0);
+  await hide.click(); // Must work even though this section has no answers showing.
+  await page.reload();
+  assert.equal(await section.inputValue(),paperTypes[0]);
+  await choose(paperTypes[1]);
   await anchored(quizAnchor);
   assert.equal(await openSlots().count(),0);
   await scope("all").click();
   await anchored(allAnchor);
-  assert.equal(await openSlots().count(),allPaperSlots.size-quizSlots.size);
+  assert.equal(await openSlots().count(),0);
+  assert.equal(await paperRoot.locator("details:not([hidden])").count(),0);
   await scope("quiz").click();
   await anchored(quizAnchor);
   await tab("cards").click();
@@ -271,18 +308,51 @@ try {
   assert.equal(await tab("focus").getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#midterm-advanced").isVisible(),false);
   assert.deepEqual(errors, []);
+  const legacy = await browser.newPage({ viewport:{width:1366,height:900} });
+  await legacy.addInitScript(() => localStorage.setItem("jpy5-midterm-paper-v1",JSON.stringify({
+    scope:"all", reverse:true, anchors:{all:{id:"14:quiz:III-1",offset:2},quiz:{id:"missing",offset:"bad"}},
+    revealed:["13:quiz:II-1:1","stale-slot",null]
+  })));
+  await legacy.goto(`${url}/midterm.html`);
+  assert.equal(await legacy.locator("[data-paper-section-select]").inputValue(),paperTypes[1]);
+  await legacy.waitForFunction(() => {
+    const row = document.querySelector('[data-paper-row="14:quiz:III-1"]');
+    return row && Math.abs(row.getBoundingClientRect().top-document.querySelector(".mt-review-sticky").getBoundingClientRect().bottom)<12;
+  });
+  const migrated = await legacy.evaluate(() => JSON.parse(localStorage.getItem("jpy5-midterm-paper-v1")));
+  assert.deepEqual(migrated.revealed,["13:quiz:II-1:1"]);
+  assert.deepEqual(migrated.anchors.quiz,{});
+  await legacy.locator('[data-review-mode="cards"]').click();
+  assert.match(await legacy.locator("[data-card-direction]").textContent(), /^ひらがな → 漢字/);
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await mkdir("tmp", { recursive: true });
   await mobile.addInitScript(() => localStorage.setItem("jpy5.chapter13.theme",JSON.stringify("light")));
   await mobile.goto(`${url}/midterm.html`);
   await mobile.locator("#mt-paper-rows [data-paper-row]").first().waitFor();
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  assert.equal(await mobile.locator("[data-review-mode]").count(),4);
+  assert.equal(await mobile.evaluate(() => document.querySelector(".mt-review-sticky").getBoundingClientRect().height < 170),true);
   await mobile.screenshot({ path: "tmp/midterm-paper-mobile-first.png" });
   await mobile.locator("#mt-paper-rows [data-paper-slot]").first().tap();
   assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await mobile.screenshot({ path: "tmp/midterm-paper-mobile-answer.png" });
   await mobile.locator('[data-review-mode="cards"]').click();
   await mobile.screenshot({ path: "tmp/midterm-paper-mobile-cards.png" });
+  for (const width of [320,360,390]) {
+    await mobile.setViewportSize({width,height:844});
+    await mobile.locator('[data-review-mode="paper"]').click();
+    await mobile.locator("[data-paper-section-select]").selectOption(paperTypes[1]);
+    const layout = await mobile.evaluate(() => {
+      const select = document.querySelector("[data-paper-section-select]");
+      const canvas = document.createElement("canvas").getContext("2d");
+      canvas.font = getComputedStyle(select).font;
+      return {overflow:document.documentElement.scrollWidth-innerWidth,
+        textFits:canvas.measureText(select.selectedOptions[0].text).width+30<select.clientWidth,
+        height:document.querySelector(".mt-review-sticky").getBoundingClientRect().height};
+    });
+    assert(layout.overflow<=0 && layout.textFits && layout.height<170,`paper toolbar at ${width}px: ${JSON.stringify(layout)}`);
+    await mobile.screenshot({path:`tmp/midterm-section-${width}-light.png`});
+  }
   const desktopPreview = await browser.newPage({ viewport: { width: 1366, height: 900 } });
   await desktopPreview.addInitScript(() => localStorage.setItem("jpy5.chapter13.theme",JSON.stringify("light")));
   await desktopPreview.goto(`${url}/midterm.html`);
@@ -290,12 +360,18 @@ try {
   await desktopPreview.screenshot({ path: "tmp/midterm-paper-desktop-first.png" });
   await desktopPreview.locator("#mt-paper-rows [data-paper-slot]").first().click();
   await desktopPreview.screenshot({ path: "tmp/midterm-paper-desktop-answer.png" });
+  await desktopPreview.locator("[data-paper-section-select]").selectOption(paperTypes[1]);
+  await desktopPreview.screenshot({path:"tmp/midterm-section-1366-light.png"});
   const dark = await browser.newPage({ viewport: { width: 390,height: 844 }, isMobile: true, hasTouch: true });
   await dark.addInitScript(() => localStorage.setItem("jpy5.chapter13.theme",JSON.stringify("dark")));
   await dark.goto(`${url}/midterm.html`);
   await dark.locator("#mt-paper-rows [data-paper-row]").first().waitFor();
   assert.equal(await dark.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
   await dark.screenshot({ path: "tmp/midterm-paper-dark.png" });
+  await dark.locator("[data-paper-section-select]").selectOption(paperTypes[1]);
+  await dark.screenshot({path:"tmp/midterm-section-390-dark.png"});
+  await dark.setViewportSize({width:1366,height:900});
+  await dark.screenshot({path:"tmp/midterm-section-1366-dark.png"});
 } finally {
   await browser.close();
 }
